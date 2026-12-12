@@ -1,0 +1,147 @@
+const $=s=>document.querySelector(s), c=$('canvas'),g=c.getContext('2d'), info=$('#status'),list=$('#list'),save=$('#save'),all=$('#all')
+let photos=[],current,bitmap,busy=false
+$('#fields').innerHTML=['Camera','Lens','ISO','Aperture','Shutter speed','Focal length','Film simulation'].map((s,i)=>(i===2?'<div>':i===6?'</div>':'')+'<label>'+s+'<input disabled></label>').join('')
+const inputs=[...document.querySelectorAll('label input')]
+function film(m){
+if(!m||String.fromCharCode(...m.slice(0,8))!=='FUJIFILM')return ''
+let v=new DataView(m.buffer,m.byteOffset,m.byteLength),u=i=>v.getUint16(i,true),a=v.getUint32(8,true),t={}
+for(let i=0;i<u(a);i++){let j=a+2+i*12;t[u(j)]=u(j+8)}
+return ({768:'Monochrome',769:'Monochrome + Ye',770:'Monochrome + R',771:'Monochrome + G',784:'Sepia',1280:'ACROS',1281:'ACROS + Ye',1282:'ACROS + R',1283:'ACROS + G'})[t[0x1003]]??({0:'PROVIA',0x100:'F1',0x200:'Velvia',0x300:'ASTIA',0x400:'Velvia',0x500:'PRO Neg. Std',0x501:'PRO Neg. Hi',0x600:'Classic Chrome',0x700:'ETERNA',0x800:'Classic Neg.',0x900:'ETERNA Bleach Bypass',0xa00:'Nostalgic Neg.',0xb00:'REALA ACE'})[t[0x1401]]??''
+}
+async function read(p){
+if(p.data)return
+let x=await exifr.parse(p.file,{makerNote:true}).catch(()=>({}))||{},s=x.ExposureTime,f=''
+try{f=film(x.makerNote)}catch{}
+let model=x.Model||'',make=x.Make||''
+p.data=[(model.toUpperCase().startsWith(make.toUpperCase())?'':make+' ')+model,x.LensModel||'',x.ISO?'ISO '+x.ISO:'',x.FNumber?'f/'+x.FNumber:'',s?(s<=.5?'1/'+Math.round(1/s):+s.toFixed(2))+' s':'',x.FocalLength?Math.round(x.FocalLength)+' mm':'',f]
+}
+function draw(img=bitmap,p=current,scale=1,c=window.document.querySelector("canvas")){
+const g=c.getContext("2d")
+if(!img)return
+let w=1080,h=+$('#size').value||(img.width>img.height?810:img.width===img.height?1080:1350),dark=$('#tone').value==='#171817',classic=$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
+c.width=w*scale;c.height=h*scale;g.scale(scale,scale);g.fillStyle=$('#tone').value;g.fillRect(0,0,w,h)
+let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
+let r=Math.min((classic?1040:1008)/img.width,(h-top-bot)/img.height),a=img.width*r,b=img.height*r,y=top+(h-top-bot-b)/2
+g.imageSmoothingQuality='high';g.drawImage(img,(w-a)/2,y,a,b)
+if(classic){
+let left=Math.min(100,(w-a)/2),right=w-left
+function label(s,x,y,font,align,color,tracking=0){
+g.fillStyle=color;g.textBaseline='middle';g.textAlign=align;g.font=font;g.letterSpacing=tracking+'px';g.fillText(s,x,y,align==="center"?w-2*left:align==="right"?(w-2*left)*.55:(w-2*left)*.45-34)}
+let ink='#282925',olive=({'Classic Neg.':'#9b603e','Velvia':'#a63c53','ASTIA':'#a87579','PROVIA':'#385c87','ACROS':'#333333'})[sim]||'#51665e'
+label(camera,left,y-24,'bold 21px Helvetica Neue','left',ink,1.4)
+label(lens.replace(/^([A-Z]+)(\d)/,'$1 $2').replace(/(\d)-(\d)/g,'$1–$2').replace(/mmF/,'mm  F').replace(' OIS','  OIS'),right,y-24,'19px Helvetica Neue','right',ink,.4)
+
+let base=y+b+26, span=right-left
+g.textAlign='left';g.textBaseline='middle'
+g.font='bold 16px Helvetica Neue';g.letterSpacing='1.5px'
+let filmName=sim.toUpperCase(), filmWidth=Math.min(g.measureText(filmName).width,span*.4)
+if(sim){
+g.fillStyle=olive
+g.beginPath();g.arc(right-filmWidth-17,base,5.5,0,Math.PI*2);g.fill()
+g.fillText(filmName,right-filmWidth,base+1,filmWidth)
+}
+if(spec){
+g.fillStyle=ink;g.font='500 21px Helvetica Neue';g.letterSpacing='.4px'
+g.fillText(spec.replace(' s ','s '),left,base,span-(sim?filmWidth+50:0))
+}
+if(signature){
+g.save()
+g.beginPath();g.rect((w-a)/2,y,a,b);g.clip()
+g.textAlign='right';g.textBaseline='bottom';g.font='italic 20px Georgia';g.letterSpacing='.25px'
+g.shadowColor='rgba(0,0,0,.95)';g.shadowBlur=3*scale;g.shadowOffsetY=scale
+g.fillStyle='rgba(255,255,255,.94)'
+g.fillText(signature,(w+a)/2-17,y+b-13,a*.65)
+g.restore()
+}
+return
+}
+function line(str,x,y,font,align,max,soft=false){g.fillStyle=soft?(dark?'#ccc':'#565650'):(dark?'white':'#171717');g.textBaseline='middle';g.textAlign=align;g.font=font+' Arial';g.fillText(str,x,y,max)}
+line(camera,36,y-44,'bold 33px','left',lens?403:1008);line(lens,1044,y-44,'28px','right',camera?580:1008,true)
+line(spec,540,y+b+47,'bold 32px','center',1008);line(sim,540,y+b+(spec?94:47),'29px','center',1008,true)
+}
+function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
+async function show(){
+lock(true);bitmap?.close();bitmap=null;current=photos[list.selectedIndex];info.textContent='Reading photo…'
+try{await read(current);bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · 1–2 MB target'}
+catch{c.hidden=true;info.textContent='Cannot open '+current.file.name+'. Try an original JPEG.'}finally{lock(false)}
+}
+function load(files){if(busy||!files.length)return;photos=Array.from(files,file=>({file}));list.replaceChildren(...photos.map((p,i)=>new Option((i+1)+' / '+photos.length+'   '+p.file.name,i)));list.hidden=all.hidden=photos.length<2;show()}
+$('#add').onclick=$('#drop').onclick=()=>$('#files').click()
+$('#files').onchange=e=>{load(e.target.files);e.target.value=''}
+window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files)}
+list.onchange=show
+inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();draw()})
+$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · 1–2 MB target'}
+const out=document.createElement('canvas')
+async function encode(img,p){
+let best=null
+try{
+for(let scale of (+$('#size').value===1920?[2,2.5,2.75]:[2,2.5,3])){
+draw(img,p,scale,out)
+let lo=.45,hi=1,q=.96
+for(let n=0;n<10;n++){
+let blob=await new Promise(resolve=>out.toBlob(resolve,'image/jpeg',q))
+if(!blob)throw Error('Encoding failed')
+if(blob.size<=2000000&&(!best||best.blob.size<blob.size))best={blob,w:out.width,h:out.height}
+if(best?.blob.size>=1000000)return best
+if(blob.size<1000000){if(q===1)break;lo=q;q=n===0?1:(hi+lo)/2}
+else{hi=q;q=(lo+hi)/2}
+}
+}
+throw Error('Could not reach 1–2 MB. Try a larger original or another frame shape.')
+}finally{out.width=out.height=1}
+}
+const nameFor=p=>p.file.name.replace(/\.[^.]+$/,'')+'-framed.jpg'
+function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+save.onclick=async()=>{
+lock(true);info.textContent='Preparing JPEG…'
+try{let {blob,w,h}=await encode(bitmap,current);download(blob,nameFor(current));info.textContent=nameFor(current)+' · '+w+' × '+h+' px · '+(blob.size/1e6).toFixed(2)+' MB'}
+catch(e){info.textContent=e.message}finally{lock(false)}
+}
+all.onclick=async()=>{
+lock(true);let data={},failed=[]
+try{for(let [i,p] of photos.entries()){
+info.textContent='Exporting '+(i+1)+' / '+photos.length
+let im
+try{await read(p);im=await createImageBitmap(p.file);let {blob}=await encode(im,p);data[(i+1)+'-'+nameFor(p)]=new Uint8Array(await blob.arrayBuffer())}catch{failed.push(p.file.name)}finally{im?.close()}}
+if(Object.keys(data).length)download(new Blob([fflate.zipSync(data,{level:0})],{type:'application/zip'}),'Frame Notes.zip')
+info.textContent=failed.length?'Skipped (unreadable or outside 1–2 MB) · '+failed.join(', '):photos.length+' JPEGs prepared'
+}catch{info.textContent='Export failed. Try a smaller batch.'}finally{draw();lock(false)}}
+
+const share=$('#share'),hint=$('#hint'),initialHint=hint.textContent
+let readyPhoto
+function resetShare(){
+readyPhoto=null
+share.textContent='Share photo via AirDrop'
+hint.textContent=initialHint
+}
+document.addEventListener('input',resetShare,true)
+document.addEventListener('change',resetShare,true)
+window.addEventListener('drop',()=>{if(!busy)resetShare()},true)
+async function photoPayload(){
+const {blob}=await encode(bitmap,current)
+return {files:[new File([blob],nameFor(current),{type:'image/jpeg'})]}
+}
+share.onclick=async()=>{
+if(!bitmap||busy)return
+lock(true)
+try{
+hint.textContent='Preparing framed JPEG…'
+readyPhoto??=await photoPayload()
+if(!navigator.share||navigator.canShare&&!navigator.canShare(readyPhoto)){
+hint.textContent='Sharing is unavailable here. Save JPEG, then select the photo in Finder and choose Share → AirDrop.'
+return
+}
+if(navigator.userActivation?.isActive===false){
+share.textContent='Open sharing menu'
+hint.textContent='Photo ready. Click again and choose AirDrop.'
+return
+}
+hint.textContent='Choose AirDrop, then select your iPhone.'
+await navigator.share(readyPhoto)
+hint.textContent='Check Photos on your iPhone. If the JPEG opened in Files, tap Share → Save Image.'
+share.textContent='Share photo via AirDrop'
+}catch(e){
+hint.textContent=e.name==='AbortError'?'Sharing cancelled.':e.name==='NotAllowedError'?'Click again to share the prepared JPEG. If blocked, use Save JPEG and share from Finder.':e.message+' Try Save JPEG and share from Finder.'
+}finally{lock(false)}
+}
