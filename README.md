@@ -17,3 +17,18 @@ Exports fit the whole photo and target 1–2 MB per JPEG by adjusting resolution
 Edit the HTML and styles in `src/page.html` or the rendering and export logic in `src/app.js`. Run `sh build.sh` from the repository root and commit the regenerated **Frame-Notes.html** with any changes.
 
 The build bundles exifr 7.1.3 for metadata and fflate 0.8.2 for ZIP exports. Their MIT licenses are in `vendor/` and included in the standalone file.
+
+## Mobile apps
+
+Both apps embed the offline editor and use system photo selection, sharing and saving. Save all exports each JPEG separately. The first error stops a batch and reports the number saved. Use original JPEGs with metadata. HEIC and RAW are not supported.
+
+Under **Actions → Frame Notes mobile**, select a successful run and download its artifacts. Unzip the downloaded files before use.
+
+- **Android 10 or later** with a current Android System WebView. The Java app saves to Pictures/Frame Notes using MediaStore. The APK is debug signed. Each clean CI build generates a fresh debug key, so installing a different build may require uninstalling the old test app first.
+- **iOS 16 or later**. The Swift app requests add-only Photos access on save. CI produces a simulator app. For a physical iPhone, generate the project, open ios/FrameNotes.xcodeproj in Xcode, select a development team and run on the connected device.
+
+### Local builds
+
+For Android install JDK 17, Android SDK Platform 35 and Build Tools 35.0.0. Set JAVA_HOME and ANDROID_HOME, then run `sh android/build.sh` with zip on your PATH. The APK is in build/android.
+
+For iOS use Xcode and XcodeGen on macOS and run `sh ios/build.sh`. For project generation alone run `sh mobile.sh && xcodegen generate --spec ios/project.yml`. Regenerate the embedded editor with `sh mobile.sh` after changing its sources.
