@@ -77,9 +77,9 @@ public final class Editor extends Activity {
         @JavascriptInterface public void exportJPEG(String action,String encoded) {
             worker.execute(() -> {
                 try {
-                    if (encoded.length()>2700000) throw new IOException();
+                    if (encoded.length()>6_666_668) throw new IOException();
                     byte[] bytes = Base64.decode(encoded,Base64.NO_WRAP);
-                    if (bytes.length<3 || bytes[0]!=-1 || bytes[1]!=-40 || bytes[2]!=-1) throw new IOException();
+                    if (bytes.length<1_000_000 || bytes.length>5_000_000 || bytes[0]!=-1 || bytes[1]!=-40 || bytes[2]!=-1) throw new IOException();
                     if ("save".equals(action)) {
                         save(bytes);
                         finishExport("");
