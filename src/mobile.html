@@ -1,0 +1,70 @@
+<style>
+header{padding:14px 5%;gap:8px}header b{font-size:23px}
+main{padding:12px 4% 28px}input,select,button{font-size:16px}
+section{padding:16px}canvas{max-height:43vh}#drop{height:32vh}
+#drop h1{font-size:24px}#save{background:#254c3a}
+#share,#all{background:#e1e8de;color:#254c3a;margin-top:8px}
+#hint{font-size:14px;line-height:1.4}
+</style>
+<script>
+(()=>{
+const ios=window.webkit?.messageHandlers?.photos
+const gallery=ios?'Photos':'Gallery'
+share.textContent='Share photo'
+save.textContent='Save to '+gallery
+all.textContent='Save all to '+gallery
+share.before(save)
+all.after(hint)
+hint.setAttribute('role','status')
+const help='Only the framed copy is saved. Originals stay unchanged.'
+hint.textContent=help
+$('#drop').querySelector('h1').textContent='Tap to choose photos'
+for(const event of ["input","change"])document.removeEventListener(event,resetShare,true)
+resetShare=()=>{readyPhoto=null;hint.textContent=help}
+for(const event of ["input","change"])document.addEventListener(event,resetShare,true)
+let pending
+window.exportFinished=error=>{
+ if(!pending)return
+ const {resolve,reject}=pending
+ pending=null
+ if(error)reject(new Error(error))
+ else resolve()
+}
+async function send(blob,action){
+ const data=await new Promise((resolve,reject)=>{
+  const reader=new FileReader()
+  reader.onload=()=>resolve(reader.result.split(',')[1])
+  reader.onerror=()=>reject(new Error('Could not read the JPEG.'))
+  reader.readAsDataURL(blob)
+ })
+ return new Promise((resolve,reject)=>{
+  pending={resolve,reject}
+  if(ios)ios.postMessage({action,data})
+  else window.FrameNotes.exportJPEG(action,data)
+ })
+}
+async function run(action,batch=false){
+ if(busy||(!batch&&!bitmap))return
+ lock(true)
+ let count=0,items=batch?photos:[current]
+ try{
+  for(const item of items){
+   hint.textContent='Preparing '+(count+1)+' of '+items.length+'…'
+   let image
+   try{
+    await read(item)
+    image=item===current&&bitmap?bitmap:await createImageBitmap(item.file)
+    const {blob}=await encode(image,item)
+    await send(blob,action)
+    count++
+   }finally{if(image&&image!==bitmap)image.close()}
+  }
+  hint.textContent=action==='save'?count+' saved to '+gallery+'.':'Share menu closed.'
+ }catch(e){hint.textContent=(batch?count+' saved. Stopped at '+items[count].file.name+'. ':'')+e.message}
+ finally{lock(false)}
+}
+save.onclick=()=>run('save')
+all.onclick=()=>run('save',true)
+share.onclick=()=>run('share')
+})()
+</script>

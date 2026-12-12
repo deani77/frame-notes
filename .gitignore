@@ -4,3 +4,7 @@
 *.png
 *.RAF
 *.zip
+build/
+*.jks
+*.keystore
+*.xcodeproj/
