@@ -2,17 +2,18 @@ import UIKit
 import WebKit
 import Photos
 
+import SwiftUI
+
 @main
-final class App: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        let root = Editor()
-        let window = UIWindow(frame: UIScreen.main.bounds)
-        window.rootViewController = root
-        window.makeKeyAndVisible()
-        self.window = window
-        return true
+struct FrameNotesApp: App {
+    var body: some Scene {
+        WindowGroup { EditorView() }
     }
+}
+
+struct EditorView: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Editor { Editor() }
+    func updateUIViewController(_ controller: Editor, context: Context) {}
 }
 
 final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelegate {
