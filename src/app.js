@@ -62,7 +62,7 @@ line(spec,540,y+b+47,'bold 32px','center',1008);line(sim,540,y+b+(spec?94:47),'2
 function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
 async function show(){
 lock(true);bitmap?.close();bitmap=null;current=photos[list.selectedIndex];info.textContent='Reading photo…'
-try{await read(current);bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · 1–2 MB target'}
+try{await read(current);bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · 1–5 MB target'}
 catch{c.hidden=true;info.textContent='Cannot open '+current.file.name+'. Try an original JPEG.'}finally{lock(false)}
 }
 function load(files){if(busy||!files.length)return;photos=Array.from(files,file=>({file}));list.replaceChildren(...photos.map((p,i)=>new Option((i+1)+' / '+photos.length+'   '+p.file.name,i)));list.hidden=all.hidden=photos.length<2;show()}
@@ -71,24 +71,24 @@ $('#files').onchange=e=>{load(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files)}
 list.onchange=show
 inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();draw()})
-$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · 1–2 MB target'}
+$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · 1–5 MB target'}
 const out=document.createElement('canvas')
 async function encode(img,p){
 let best=null
 try{
 for(let scale of (+$('#size').value===1920?[2,2.5,2.75]:[2,2.5,3])){
 draw(img,p,scale,out)
-let lo=.45,hi=1,q=.96
+let lo=.45,hi=1,q=.99
 for(let n=0;n<10;n++){
 let blob=await new Promise(resolve=>out.toBlob(resolve,'image/jpeg',q))
 if(!blob)throw Error('Encoding failed')
-if(blob.size<=2000000&&(!best||best.blob.size<blob.size))best={blob,w:out.width,h:out.height}
+if(blob.size<=5000000&&(!best||best.blob.size<blob.size))best={blob,w:out.width,h:out.height}
 if(best?.blob.size>=1000000)return best
 if(blob.size<1000000){if(q===1)break;lo=q;q=n===0?1:(hi+lo)/2}
 else{hi=q;q=(lo+hi)/2}
 }
 }
-throw Error('Could not reach 1–2 MB. Try a larger original or another frame shape.')
+throw Error('Could not reach 1–5 MB. Try a larger original or another frame shape.')
 }finally{out.width=out.height=1}
 }
 const nameFor=p=>p.file.name.replace(/\.[^.]+$/,'')+'-framed.jpg'
@@ -105,7 +105,7 @@ info.textContent='Exporting '+(i+1)+' / '+photos.length
 let im
 try{await read(p);im=await createImageBitmap(p.file);let {blob}=await encode(im,p);data[(i+1)+'-'+nameFor(p)]=new Uint8Array(await blob.arrayBuffer())}catch{failed.push(p.file.name)}finally{im?.close()}}
 if(Object.keys(data).length)download(new Blob([fflate.zipSync(data,{level:0})],{type:'application/zip'}),'Frame Notes.zip')
-info.textContent=failed.length?'Skipped (unreadable or outside 1–2 MB) · '+failed.join(', '):photos.length+' JPEGs prepared'
+info.textContent=failed.length?'Skipped (unreadable or outside 1–5 MB) · '+failed.join(', '):photos.length+' JPEGs prepared'
 }catch{info.textContent='Export failed. Try a smaller batch.'}finally{draw();lock(false)}}
 
 const share=$('#share'),hint=$('#hint'),initialHint=hint.textContent

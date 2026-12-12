@@ -50,8 +50,8 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let body = message.body as? [String:String],
-              let encoded = body["data"], encoded.count <= 2700000,
-              let data = Data(base64Encoded: encoded), data.starts(with: [255,216,255])
+              let encoded = body["data"], encoded.count <= 6_666_668,
+              let data = Data(base64Encoded: encoded), (1_000_000...5_000_000).contains(data.count), data.starts(with: [255,216,255])
         else { finish("Invalid JPEG."); return }
         if body["action"] == "share" {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
