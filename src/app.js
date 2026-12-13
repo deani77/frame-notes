@@ -8,9 +8,71 @@ let v=new DataView(m.buffer,m.byteOffset,m.byteLength),u=i=>v.getUint16(i,true),
 for(let i=0;i<u(a);i++){let j=a+2+i*12;t[u(j)]=u(j+8)}
 return ({768:'Monochrome',769:'Monochrome + Ye',770:'Monochrome + R',771:'Monochrome + G',784:'Sepia',1280:'ACROS',1281:'ACROS + Ye',1282:'ACROS + R',1283:'ACROS + G'})[t[0x1003]]??({0:'PROVIA',0x100:'F1',0x200:'Velvia',0x300:'ASTIA',0x400:'Velvia',0x500:'PRO Neg. Std',0x501:'PRO Neg. Hi',0x600:'Classic Chrome',0x700:'ETERNA',0x800:'Classic Neg.',0x900:'ETERNA Bleach Bypass',0xa00:'Nostalgic Neg.',0xb00:'REALA ACE'})[t[0x1401]]??''
 }
+function sourceLocation(meta){
+ const {latitude:lat,longitude:lon}=meta
+ if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return null
+ const ns=lat<0?'S':'N',ew=lon<0?'W':'E'
+ return {lat,lon,ns,ew,label:Math.abs(lat).toFixed(5)+'° '+ns+'  '+Math.abs(lon).toFixed(5)+'° '+ew}
+}
+// Little-endian TIFF GPS directory in a JPEG APP1. Copy only coordinates.
+function gpsSegment(loc){
+ const bytes=new Uint8Array(150)
+ bytes.set([255,225,0,148,69,120,105,102,0,0,73,73])
+ const v=new DataView(bytes.buffer,10)
+ const u16=(i,x)=>v.setUint16(i,x,true),u32=(i,x)=>v.setUint32(i,x,true)
+ function tag(i,id,type,count,value){
+  u16(i,id);u16(i+2,type);u32(i+4,count);u32(i+8,value)
+ }
+ u16(2,42);u32(4,8);u16(8,1);tag(10,0x8825,4,1,26)
+ u16(26,5);tag(28,0,1,4,0x0302)
+ function coordinate(i,id,offset,value,ref){
+  tag(i,id,2,2,ref.charCodeAt(0));tag(i+12,id+1,5,3,offset)
+  const ticks=Math.round(Math.abs(value)*3600000000)
+  u32(offset,Math.floor(ticks/3600000000));u32(offset+4,1)
+  u32(offset+8,Math.floor(ticks/60000000)%60);u32(offset+12,1)
+  u32(offset+16,ticks%60000000);u32(offset+20,1000000)
+ }
+ coordinate(40,1,92,loc.lat,loc.ns)
+ coordinate(64,3,116,loc.lon,loc.ew)
+ return bytes
+}
+async function addGPS(blob,loc){
+ const bytes=new Uint8Array(await blob.arrayBuffer())
+ if(bytes[0]!==255||bytes[1]!==216)throw Error('JPEG required for location.')
+ let at=2,inserted=false
+ const parts=[bytes.subarray(0,2)]
+ const segment=gpsSegment(loc)
+ while(at+4<bytes.length&&bytes[at]===255){
+  const marker=bytes[at+1]
+  if(marker===218||marker===217)break
+  const end=at+2+bytes[at+2]*256+bytes[at+3]
+  if(end<at+4||end>bytes.length)throw Error('Invalid JPEG header.')
+  if(marker!==224&&!inserted){parts.push(segment);inserted=true}
+  // Safari can add an empty EXIF block. Avoid duplicate EXIF directories.
+  if(!(marker===225&&String.fromCharCode(...bytes.subarray(at+4,at+10))==='Exif\0\0'))parts.push(bytes.subarray(at,end))
+  at=end
+ }
+ if(!inserted)parts.push(segment)
+ parts.push(bytes.subarray(at))
+ return new Blob(parts,{type:'image/jpeg'})
+}
+
+function gpsInfo(){
+ const mode=$('#gpsMode').value
+ $('#placeBox').hidden=mode!=='both'||!current?.gps
+ $('#placeName').value=current?.place||''
+ $('#placeHint').textContent=current?.suggestion?'Nearest listed place (approximate). Edit or clear the label without changing GPS.':'No town found within 25 km. Enter a name to show it on the photo.'
+ $('#gpsInfo').textContent=mode==='off'?'GPS excluded from all exports.':!current?'Uses only coordinates in the original photo.':current.gps?'Exact GPS is embedded in the JPEG and visible to recipients.':'No GPS detected in this photo. No location will be added.'
+}
 async function read(p){
 if(p.data)return
 let x=await exifr.parse(p.file,{makerNote:true}).catch(()=>({}))||{},s=x.ExposureTime,f=''
+const captured=[x.DateTimeOriginal,x.CreateDate].find(d=>d instanceof Date&&Number.isFinite(d.getTime()))
+p.monthYear=captured?captured.toLocaleDateString('en-US',{month:'long',year:'numeric'}):''
+p.gps=sourceLocation(x)
+p.suggestion=''
+try{p.suggestion=nearbyName(p.gps)}catch{}
+p.place=p.suggestion
 try{f=film(x.makerNote)}catch{}
 let model=x.Model||'',make=x.Make||''
 p.data=[(model.toUpperCase().startsWith(make.toUpperCase())?'':make+' ')+model,x.LensModel||'',x.ISO?'ISO '+x.ISO:'',x.FNumber?'f/'+x.FNumber:'',s?(s<=.5?'1/'+Math.round(1/s):+s.toFixed(2))+' s':'',x.FocalLength?Math.round(x.FocalLength)+' mm':'',f]
@@ -45,7 +107,27 @@ if(wide){
 }
 let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
 let r=Math.min((classic?1040:1008)/img.width,(h-top-bot)/img.height),a=img.width*r,b=img.height*r,y=top+(h-top-bot-b)/2
+// One black pixel at 1080px output width, independent of frame shape.
+const edge=scale/g.getTransform().a
+g.fillStyle='#000'
+g.fillRect((w-a)/2-edge,y-edge,a+2*edge,b+2*edge)
 g.imageSmoothingQuality='high';g.drawImage(img,(w-a)/2,y,a,b)
+const locationLabel=$('#gpsMode').value==='both'&&p.gps&&p.place
+if(locationLabel||p.monthYear){
+ g.save()
+ g.beginPath();g.rect((w-a)/2,y,a,b);g.clip()
+ g.textAlign='left';g.textBaseline='bottom';g.font='italic 20px Georgia'
+ g.shadowColor='rgba(0,0,0,.95)';g.shadowBlur=3*scale;g.shadowOffsetY=scale
+ g.fillStyle='rgba(255,255,255,.96)'
+ const leftX=(w-a)/2+17,bottomY=y+b-13
+ const maxLabelWidth=Math.max(1,(a-46)*(classic&&signature ? .52 : 1))
+ if(locationLabel)g.fillText(locationLabel,leftX,bottomY-(p.monthYear?24:0),maxLabelWidth)
+ if(p.monthYear){
+  g.font='italic 18px Georgia'
+  g.fillText(p.monthYear,leftX,bottomY,maxLabelWidth)
+ }
+ g.restore()
+}
 if(classic){
 let left=Math.min(100,(w-a)/2),right=w-left
 function label(s,x,y,font,align,color,tracking=0){
@@ -73,7 +155,7 @@ g.beginPath();g.rect((w-a)/2,y,a,b);g.clip()
 g.textAlign='right';g.textBaseline='bottom';g.font='italic 20px Georgia';g.letterSpacing='.25px'
 g.shadowColor='rgba(0,0,0,.95)';g.shadowBlur=3*scale;g.shadowOffsetY=scale
 g.fillStyle='rgba(255,255,255,.94)'
-g.fillText(signature,(w+a)/2-17,y+b-13,a*.65)
+g.fillText(signature,(w+a)/2-17,y+b-13,(locationLabel||p.monthYear)?Math.max(1,(a-46)*.48):a*.65)
 g.restore()
 }
 return
@@ -85,7 +167,7 @@ line(spec,540,y+b+47,'bold 32px','center',1008);line(sim,540,y+b+(spec?94:47),'2
 function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
 async function show(){
 lock(true);bitmap?.close();bitmap=null;current=photos[list.selectedIndex];info.textContent='Reading photo…'
-try{await read(current);bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
+try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
 catch{c.hidden=true;info.textContent='Cannot open '+current.file.name+'. Try an original JPEG.'}finally{lock(false)}
 }
 function load(files){if(busy||!files.length)return;photos=Array.from(files,file=>({file}));list.replaceChildren(...photos.map((p,i)=>new Option((i+1)+' / '+photos.length+'   '+p.file.name,i)));list.hidden=all.hidden=photos.length<2;show()}
@@ -97,11 +179,14 @@ inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();draw()})
 const autoHelp=$('#fitHelp').textContent
 function updateFitHelp(){
  const help=$('#fitHelp')
- const messages={instagram:autoHelp,566:'Wide feed post. Side margins keep the full photo and labels visible.',feed:'Use this same 4:5 frame for every slide in a mixed carousel.'}
+ const messages={0:'Landscape uses 4:3, portrait 4:5 and square 1:1.',instagram:autoHelp,566:'Wide feed post. Side margins keep the full photo and labels visible.',feed:'Use this same 4:5 frame for every slide in a mixed carousel.'}
  help.textContent=messages[$('#size').value]||''
  help.hidden=!help.textContent
 }
+updateFitHelp()
 $('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{updateFitHelp();$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
+$('#placeName').oninput=()=>{if(current){current.place=$('#placeName').value.trim();draw()}}
+$('#gpsMode').onchange=()=>{gpsInfo();draw()}
 const out=document.createElement('canvas')
 async function encode(img,p){
 let best=null
@@ -115,6 +200,7 @@ let lo=.45,hi=1,q=.99
 for(let n=0;n<10;n++){
 let blob=await new Promise(resolve=>out.toBlob(resolve,'image/jpeg',q))
 if(!blob)throw Error('Encoding failed')
+if(p.gps&&$('#gpsMode').value!=='off')blob=await addGPS(blob,p.gps)
 if(blob.size<=5000000&&(!best||best.blob.size<blob.size))best={blob,w:out.width,h:out.height}
 if(best?.blob.size>=1000000)return best
 if(blob.size<1000000){if(q===1)break;lo=q;q=n===0?1:(hi+lo)/2}

@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
   echo ';'
   cat vendor/fflate.js
   echo ';'
-  cat src/app.js
+  cat vendor/cities.js src/towns.js src/app.js
   echo '</script><!--'
   cat vendor/exifr.LICENSE vendor/fflate.LICENSE
   echo '-->'
