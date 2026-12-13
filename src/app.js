@@ -57,12 +57,19 @@ async function addGPS(blob,loc){
  return new Blob(parts,{type:'image/jpeg'})
 }
 
+// Unknown modes fail closed: no caption and no embedded coordinates.
+function locationPolicy(mode){
+ return {showPlace:mode==='label'||mode==='both',keepGPS:mode==='file'||mode==='both'}
+}
+function exportLocation(blob,loc,mode){
+ return loc&&locationPolicy(mode).keepGPS?addGPS(blob,loc):blob
+}
 function gpsInfo(){
- const mode=$('#gpsMode').value
- $('#placeBox').hidden=mode!=='both'||!current?.gps
+ const {showPlace,keepGPS}=locationPolicy($('#gpsMode').value)
+ $('#placeBox').hidden=!showPlace||!current?.gps
  $('#placeName').value=current?.place||''
- $('#placeHint').textContent=current?.suggestion?'Nearest listed place (approximate). Edit or clear the label without changing GPS.':'No town found within 25 km. Enter a name to show it on the photo.'
- $('#gpsInfo').textContent=mode==='off'?'GPS excluded from all exports.':!current?'Uses only coordinates in the original photo.':current.gps?'Exact GPS is embedded in the JPEG and visible to recipients.':'No GPS detected in this photo. No location will be added.'
+ $('#placeHint').textContent=current?.suggestion?'Nearest listed place (approximate). Review the label before sharing.':'No town found within 25 km. Enter a name to show it on the photo.'
+ $('#gpsInfo').textContent=!showPlace&&!keepGPS?'No place name or GPS will be included.':!current?'Uses location data from the original photo.':!current.gps?'No GPS detected in this photo. No location will be added.':keepGPS?'Exact GPS is embedded in the JPEG and visible to recipients.':'Only the visible place name is shared. Exact GPS is not embedded.'
 }
 async function read(p){
 if(p.data)return
@@ -112,7 +119,7 @@ const edge=scale/g.getTransform().a
 g.fillStyle='#000'
 g.fillRect((w-a)/2-edge,y-edge,a+2*edge,b+2*edge)
 g.imageSmoothingQuality='high';g.drawImage(img,(w-a)/2,y,a,b)
-const locationLabel=$('#gpsMode').value==='both'&&p.gps&&p.place
+const locationLabel=locationPolicy($('#gpsMode').value).showPlace&&p.gps&&p.place
 if(locationLabel||p.monthYear){
  g.save()
  g.beginPath();g.rect((w-a)/2,y,a,b);g.clip()
@@ -200,7 +207,7 @@ let lo=.45,hi=1,q=.99
 for(let n=0;n<10;n++){
 let blob=await new Promise(resolve=>out.toBlob(resolve,'image/jpeg',q))
 if(!blob)throw Error('Encoding failed')
-if(p.gps&&$('#gpsMode').value!=='off')blob=await addGPS(blob,p.gps)
+blob=await exportLocation(blob,p.gps,$('#gpsMode').value)
 if(blob.size<=5000000&&(!best||best.blob.size<blob.size))best={blob,w:out.width,h:out.height}
 if(best?.blob.size>=1000000)return best
 if(blob.size<1000000){if(q===1)break;lo=q;q=n===0?1:(hi+lo)/2}
