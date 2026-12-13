@@ -2,8 +2,20 @@
 header{padding:14px 5%;gap:8px}header b{font-size:23px}
 main{padding:12px 4% 28px}input,select,button{font-size:16px}
 section{padding:16px}canvas{max-height:43vh}#drop{height:32vh}
-#drop h1{font-size:24px}#save{background:#254c3a}
-#share,#all{background:#e1e8de;color:#254c3a;margin-top:8px}
+#drop h1{font-size:24px}
+:root{
+ --mobile-main:#72A8BA;--mobile-accent:#F294BF;--mobile-light:#B0C7CF;
+ --mobile-dark:#2C4047;--mobile-button-ink:#17282E;
+}
+header b,section{color:var(--mobile-dark)}
+header b::before{color:var(--mobile-accent)}
+section{background:var(--mobile-light)}
+section h3,section label,section small,section a{color:var(--mobile-dark)}
+#add,#save{background:var(--mobile-main);color:var(--mobile-button-ink)}
+#share,#all{background:#F6F8F8;color:var(--mobile-dark);margin-top:8px}
+header button:focus-visible,section :is(button,input,select,a):focus-visible{
+ outline:2px solid var(--mobile-dark);outline-offset:2px
+}
 #hint{font-size:14px;line-height:1.4}
 </style>
 <script>
