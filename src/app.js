@@ -18,8 +18,19 @@ p.data=[(model.toUpperCase().startsWith(make.toUpperCase())?'':make+' ')+model,x
 function draw(img=bitmap,p=current,scale=1,c=window.document.querySelector("canvas")){
 const g=c.getContext("2d")
 if(!img)return
-let w=1080,h=+$('#size').value||(img.width>img.height?810:img.width===img.height?1080:1350),dark=$('#tone').value==='#171817',classic=$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
-c.width=w*scale;c.height=h*scale;g.scale(scale,scale);g.fillStyle=$('#tone').value;g.fillRect(0,0,w,h)
+const feed=$('#size').value==='feed'
+let w=1080,h=feed?1080:+$('#size').value||(img.width>img.height?810:img.width===img.height?1080:1350),dark=$('#tone').value==='#171817',classic=$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
+const frameHeight=feed?1350:h
+c.width=w*scale;c.height=frameHeight*scale
+g.scale(scale,scale)
+g.fillStyle=$('#tone').value
+g.fillRect(0,0,w,frameHeight)
+// Center the whole framed square, including all labels, inside the 4:5 file.
+// A centered 3:4 crop leaves 1012.5 units across, so fit within 1000.
+if(feed){
+ g.translate(40,175)
+ g.scale(1000/1080,1000/1080)
+}
 let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
 let r=Math.min((classic?1040:1008)/img.width,(h-top-bot)/img.height),a=img.width*r,b=img.height*r,y=top+(h-top-bot-b)/2
 g.imageSmoothingQuality='high';g.drawImage(img,(w-a)/2,y,a,b)
@@ -71,7 +82,7 @@ $('#files').onchange=e=>{load(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files)}
 list.onchange=show
 inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();draw()})
-$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · 1–5 MB target'}
+$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{$('#fitHelp').hidden=$('#size').value!=='feed';$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · 1–5 MB target'}
 const out=document.createElement('canvas')
 async function encode(img,p){
 let best=null
