@@ -16,7 +16,7 @@ Exports fit the whole photo and target 1–5 MB per JPEG by adjusting resolution
 
 The default **Auto · original orientation (web)** frame follows each photo's orientation. Every photo has a black hairline around it. The lower left shows an editable nearby place and the capture month and year when available. Missing details are omitted. The signature is optional and starts blank.
 
-**By default, JPEGs with source GPS retain precise latitude and longitude.** Anyone who receives the file can read these coordinates. Changing the visible name leaves the coordinates intact. To omit the location, select **Remove GPS and hide text** before exporting. The file-only option hides the name but keeps the GPS tags. These choices apply to the entire batch. Some phone pickers may omit location data before the editor receives the image.
+**By default, the frame can show the editable place name, but the JPEG does not include exact GPS coordinates.** If you need exact coordinates, choose one of the two **keep exact GPS** options. Anyone who receives that file can read the coordinates. **Hide place and omit GPS** removes both. This applies to the entire batch and does not change originals. Some phone pickers may omit location data before the editor receives the image.
 
 Location suggestions use the nearest listed place within 25 km. Check the label before sharing, especially in rural areas or near borders. The app makes no online location requests.
 
