@@ -31,6 +31,7 @@ public final class Editor extends Activity {
         }
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setSupportZoom(false);
         settings.setAllowFileAccess(false);
         settings.setBlockNetworkLoads(true);
         web.setWebViewClient(new WebViewClient() {
