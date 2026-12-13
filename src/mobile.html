@@ -10,6 +10,8 @@ section{padding:16px}canvas{max-height:43vh}#drop{height:32vh}
 (()=>{
 const ios=window.webkit?.messageHandlers?.photos
 const gallery=ios?'Photos':'Gallery'
+document.title='Photo Frame'
+$('header b').textContent='Photo Frame'
 share.textContent='Share photo'
 save.textContent='Save to '+gallery
 all.textContent='Save all to '+gallery
