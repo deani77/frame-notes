@@ -1,8 +1,8 @@
+import UniformTypeIdentifiers
 import UIKit
 import WebKit
 import Photos
 import PhotosUI
-import UniformTypeIdentifiers
 
 import SwiftUI
 
@@ -18,7 +18,7 @@ struct EditorView: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: Editor, context: Context) {}
 }
 
-final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelegate, PHPickerViewControllerDelegate {
+final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelegate, PHPickerViewControllerDelegate, UIDocumentPickerDelegate {
     private var web: WKWebView!
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -52,10 +52,11 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
     }
 
     private func showPhotoPicker() {
-        guard presentedViewController == nil else { return }
-        var configuration = PHPickerConfiguration()
+        guard presentedViewController == nil else { importFailed(""); return }
+        var configuration = PHPickerConfiguration(photoLibrary: .shared())
         configuration.filter = .images
-        configuration.selectionLimit = 1
+        configuration.selectionLimit = 0
+        configuration.selection = .ordered
         configuration.preferredAssetRepresentationMode = .current
         let picker = PHPickerViewController(configuration: configuration)
         picker.delegate = self
@@ -69,39 +70,85 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
 
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
-        guard let provider = results.first?.itemProvider else {
-            importFailed("")
+        guard !results.isEmpty else { importFailed(""); return }
+        importNext(results.map { .asset($0.itemProvider) }, index: 0)
+    }
+
+    private enum Input {
+        case asset(NSItemProvider)
+        case file(URL)
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        importFailed("")
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        guard !urls.isEmpty else { importFailed(""); return }
+        importNext(urls.map { .file($0) }, index: 0)
+    }
+
+    // Handle one provider at a time so full resolution images are never decoded together.
+    private func importNext(_ results: [Input], index: Int) {
+        guard index < results.count else {
+            web.callAsyncJavaScript("window.finishPhotos()", arguments: [:], in: nil, in: .page)
             return
         }
-        // Ask for the current image file, not a UIKit image or a forced JPEG conversion.
-        provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { [weak self] url, _ in
-            // The provider's temporary URL is only valid inside this callback.
-            guard let url, let data = try? Data(contentsOf: url),
-                  data.starts(with: [255, 216, 255]) else {
-                DispatchQueue.main.async {
-                    self?.importFailed("Could not read an original JPEG from Photos. Try Browse files.")
-                }
-                return
-            }
-            let proposed = provider.suggestedName ?? url.lastPathComponent
+        web.callAsyncJavaScript("window.photoProgress(i,n)", arguments: ["i":index,"n":results.count], in:nil, in:.page)
+        func append(_ photo: (data:Data,ext:String,mime:String), _ proposed: String) {
             let stem = (proposed as NSString).deletingPathExtension
-            let name = (stem.isEmpty ? "Photo" : stem) + ".jpg"
-            let base64 = data.base64EncodedString()
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.web.callAsyncJavaScript("window.receiveOriginalPhoto(name, base64)",
-                                             arguments: ["name": name, "base64": base64],
-                                             in: nil, in: .page) { result in
-                    if case .failure = result {
-                        self.importFailed("Could not import this JPEG. Try Browse files.")
+            let name = (stem.isEmpty ? "Photo" : stem) + "." + photo.ext
+            self.web.callAsyncJavaScript("window.appendPhoto(name,data,mime)",
+                arguments: ["name":name,"data":photo.data.base64EncodedString(),"mime":photo.mime],
+                in:nil, in:.page) { _ in self.importNext(results, index:index+1) }
+        }
+        let provider: NSItemProvider
+        switch results[index] {
+        case .file(let url):
+            DispatchQueue.global(qos: .userInitiated).async {
+                let photo = autoreleasepool { importPhoto(url) }
+                DispatchQueue.main.async {
+                    if let photo { append(photo, url.lastPathComponent) }
+                    else { self.importNext(results, index:index+1) }
+                }
+            }
+            return
+        case .asset(let asset):
+            provider = asset
+        }
+        let candidates = [UTType.jpeg, .png, .heic, .heif, .webP]
+        let requested = candidates.first { provider.registeredTypeIdentifiers.contains($0.identifier) } ?? .image
+        func attempt(_ type: UTType, fallback: Bool) {
+            provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { [weak self] url, _ in
+                let photo = autoreleasepool { url.flatMap { importPhoto($0) } }
+                let proposed = provider.suggestedName ?? url?.lastPathComponent ?? "Photo"
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    guard let photo else {
+                        if fallback && type != .jpeg && provider.hasItemConformingToTypeIdentifier(UTType.jpeg.identifier) {
+                            attempt(.jpeg, fallback: false)
+                        } else {
+                            self.importNext(results, index: index+1)
+                        }
+                        return
                     }
+                    append(photo, proposed)
                 }
             }
         }
+        attempt(requested, fallback:true)
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let body = message.body as? [String:String] else { return }
+        if body["action"] == "pickFiles" {
+            guard presentedViewController == nil else { importFailed(""); return }
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.image], asCopy: true)
+            picker.allowsMultipleSelection = true
+            picker.delegate = self
+            present(picker, animated: true)
+            return
+        }
         if body["action"] == "pickOriginal" {
             showPhotoPicker()
             return

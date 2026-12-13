@@ -13,6 +13,9 @@ import java.util.concurrent.*;
 import org.json.JSONObject;
 
 public final class Editor extends Activity {
+    private static final String MEDIA_LOCATION = android.Manifest.permission.ACCESS_MEDIA_LOCATION;
+    private static final int PHOTO_LOCATION_REQUEST = 21;
+    private List<Uri> pendingSelection;
     private WebView web;
     private ValueCallback<Uri[]> picker;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -42,8 +45,7 @@ public final class Editor extends Activity {
                 if (picker != null) picker.onReceiveValue(null);
                 picker = callback;
                 Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)
-                    .putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp"});
+                    .setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
                 startActivityForResult(pick,1);
                 return true;
             }
@@ -64,8 +66,79 @@ public final class Editor extends Activity {
         }
         files.removeIf(u -> u == null || !"content".equals(u.getScheme()) ||
             "com.deani77.framenotes.share".equals(u.getAuthority()));
-        picker.onReceiveValue(files.isEmpty()?null:files.toArray(new Uri[0]));
-        picker = null;
+        if (files.isEmpty()) {
+            deliver(files);
+            return;
+        }
+        if (hasPhotoLocation()) {
+            openSelection(files);
+        } else if (!getPreferences(MODE_PRIVATE).getBoolean("askedPhotoLocation",false)) {
+            pendingSelection = files;
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Use the place recorded in your photos?")
+                .setMessage("Photo Frame reads GPS saved in selected pictures to suggest a place offline. Exports omit precise coordinates unless you choose to keep them. You can also type a name. Your current location is never used.")
+                .setPositiveButton("Continue",(dialog,button) -> {
+                    getPreferences(MODE_PRIVATE).edit().putBoolean("askedPhotoLocation",true).apply();
+                    requestPermissions(new String[]{MEDIA_LOCATION},PHOTO_LOCATION_REQUEST);
+                })
+                .setNegativeButton("Skip",(dialog,button) -> resumeSelection())
+                .setOnCancelListener(dialog -> resumeSelection()).show();
+        } else {
+            openSelection(files);
+        }
+    }
+
+    private boolean hasPhotoLocation() {
+        return checkSelfPermission(MEDIA_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==PHOTO_LOCATION_REQUEST) resumeSelection();
+    }
+
+    private void resumeSelection() {
+        List<Uri> files=pendingSelection;
+        pendingSelection=null;
+        if(files!=null && picker!=null) openSelection(files);
+    }
+
+    private void openSelection(List<Uri> files) {
+        boolean original = hasPhotoLocation();
+        worker.execute(() -> {
+            List<Uri> originals=new ArrayList<>();
+            for(Uri file:files) {
+                if(isDestroyed()) return;
+                Uri selected = original ? originalIfReadable(file) : file;
+                originals.add(PhotoImport.prepare(this,selected));
+            }
+            runOnUiThread(() -> deliver(originals));
+        });
+    }
+
+    private Uri originalIfReadable(Uri selected) {
+        // Convert only the selected document. A provider may deny access to
+        // the mapped MediaStore URI even when the document itself is readable.
+        try {
+            Uri media = MediaStore.AUTHORITY.equals(selected.getAuthority())
+                    ? selected : MediaStore.getMediaUri(this,selected);
+            if(media!=null && MediaStore.AUTHORITY.equals(media.getAuthority())) {
+                Uri original=MediaStore.setRequireOriginal(media);
+                try(InputStream input=getContentResolver().openInputStream(original)) {
+                    if(input!=null && input.read()!=-1) return original;
+                }
+            }
+        } catch(IOException | RuntimeException ignored) {
+            // Cloud documents and some SAF providers only expose a normal stream.
+        }
+        return selected;
+    }
+
+    private void deliver(List<Uri> files) {
+        if(picker==null || isDestroyed()) return;
+        ValueCallback<Uri[]> callback=picker;
+        picker=null;
+        callback.onReceiveValue(files.isEmpty()?null:files.toArray(new Uri[0]));
     }
 
     private void finishExport(String error) {

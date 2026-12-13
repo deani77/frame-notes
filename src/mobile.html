@@ -37,28 +37,42 @@ for(const event of ["input","change"])document.removeEventListener(event,resetSh
 resetShare=()=>{readyPhoto=null;hint.textContent=help}
 for(const event of ["input","change"])document.addEventListener(event,resetShare,true)
 if(ios){
+ $('#drop p').textContent='Choose one or more photos. Processing stays on your device.'
  const add=$('#add'), browse=document.createElement('button')
  browse.textContent='Browse files'
- browse.onclick=()=>$('#files').click()
+ browse.onclick=()=>pick('pickFiles')
  $('#fields').before(browse)
- const pick=()=>{
+ const pick=action=>{
   if(busy)return
   lock(true)
-  hint.textContent='Choose an original JPEG…'
-  ios.postMessage({action:'pickOriginal'})
+  hint.textContent='Choose photos…'
+  ios.postMessage({action})
  }
- add.onclick=$('#drop').onclick=pick
+ add.onclick=$('#drop').onclick=()=>pick('pickOriginal')
+ let selected=[],total=0
  window.originalPhotoImportFailed=error=>{
+  selected=[]
   hint.textContent=error||help
   lock(false)
  }
- window.receiveOriginalPhoto=(name,base64)=>{
+ window.photoProgress=(i,n)=>{
+  if(i===0){selected=[];total=n}
+  info.textContent='Importing '+(i+1)+' of '+n+'…'
+ }
+ window.appendPhoto=(name,base64,mime)=>{
   const decoded=atob(base64), bytes=new Uint8Array(decoded.length)
   for(let i=0;i<decoded.length;i++)bytes[i]=decoded.charCodeAt(i)
-  hint.textContent=help
-  lock(false)
-  load([new File([bytes],name,{type:'image/jpeg'})])
+  selected.push(new File([bytes],name,{type:mime}))
  }
+ window.finishPhotos=()=>{
+  const batch=selected, skipped=total-batch.length
+  selected=[]
+  lock(false)
+  hint.textContent=skipped?skipped+' unavailable or unsupported. Try a downloaded JPEG.':help
+  if(batch.length)load(batch)
+  else info.textContent='Unable to import. Check the file format or download the original first.'
+ }
+
 }
 let pending
 window.exportFinished=error=>{
@@ -84,21 +98,26 @@ async function send(blob,action){
 async function run(action,batch=false){
  if(busy||(!batch&&!bitmap))return
  lock(true)
- let count=0,items=batch?photos:[current]
+ let count=0,index=0,skipped=[],items=batch?photos:[current]
  try{
   for(const item of items){
-   hint.textContent='Preparing '+(count+1)+' of '+items.length+'…'
-   let image
+   index++
+   hint.textContent='Preparing '+index+' of '+items.length+'…'
+   let image,blob
    try{
     await read(item)
     image=item===current&&bitmap?bitmap:await createImageBitmap(item.file)
-    const {blob}=await encode(image,item)
-    await send(blob,action)
-    count++
+    blob=(await encode(image,item)).blob
+   }catch(error){
+    if(!batch)throw error
+    skipped.push(item.file.name)
+    continue
    }finally{if(image&&image!==bitmap)image.close()}
+   await send(blob,action)
+   count++
   }
-  hint.textContent=action==='save'?count+' saved to '+gallery+'.':'Share menu closed.'
- }catch(e){hint.textContent=(batch?count+' saved. Stopped at '+items[count].file.name+'. ':'')+e.message}
+  hint.textContent=action==='save'?count+' saved to '+gallery+'.'+(skipped.length?' Skipped (unreadable or outside 1–5 MB) · '+skipped.join(', '):''):'Share menu closed.'
+ }catch(e){hint.textContent=(batch?count+' saved. Stopped at '+items[index-1].file.name+'. ':'')+e.message}
  finally{lock(false)}
 }
 save.onclick=()=>run('save')

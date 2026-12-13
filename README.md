@@ -6,7 +6,7 @@ Frame photographs with camera and lens details, exposure settings, focal length 
 
 1. Download the repository with **Code → Download ZIP** and unzip it.
 2. Open **Frame-Notes.html** in Safari. No server or installation is required.
-3. Add original JPEGs for the best metadata support. PNG and WebP also work. Check the editable details, especially for photos with missing maker notes.
+3. Add original JPEGs for the best metadata support. The browser can also open PNG, WebP, GIF, BMP and other formats supported by its image decoder. Check the editable details, especially for photos with missing maker notes.
 4. Choose a frame shape and border. Classic Film includes an optional italic signature in the lower right of the image. Leave the signature blank to hide it.
 5. Save a JPEG, export all as a ZIP, or share the selected JPEG through AirDrop to your iPhone.
 
@@ -44,7 +44,15 @@ Run `node tests/location.cjs` with Node 20 or later to check the lookup and JPEG
 
 On iPhone, iPad and Android, the installed app is named **Photo Frame**. The GitHub repository and standalone web editor remain Frame Notes.
 
-Both apps embed the offline editor and use system photo selection, sharing and saving. Save all exports each JPEG separately. The first error stops a batch and reports the number saved. Use original JPEGs with metadata. HEIC and RAW are not supported.
+Both apps embed the offline editor and use system photo selection, sharing and saving. Save all exports each JPEG separately. Unreadable photos and images outside the export size range are skipped and reported. A save permission or storage failure stops the batch and reports how many were saved.
+
+### Mobile photo formats
+
+Choose photos from the gallery or use **Browse files** on iPhone and iPad. Try JPEG/JPG, PNG, WebP, GIF, BMP, HEIC/HEIF and AVIF. The available decoders depend on the device and OS version. TIFF, DNG (including ProRAW) and other RAW files are best effort. If a file fails, export a JPEG from your photo editor first. Download cloud originals before working offline.
+
+Live Photos, Motion Photos and animations export as one still JPEG. The apps can convert images locally to temporary JPEGs for the editor. Android limits these conversions to 12 megapixels and 6,000 pixels on the long edge. Conversion can lose HDR, transparency, camera maker notes and other metadata. Use an original camera JPEG for the best chance of detecting film simulation.
+
+Android may ask to read location metadata from selected photos. You can skip this and type the place manually. A typed place adds no coordinates. The app does not use your current location.
 
 Under **Actions → Frame Notes mobile**, select a successful run and download its artifacts. Unzip the downloaded files before use.
 

@@ -76,10 +76,10 @@ function exportLocation(blob,loc,mode){
 }
 function gpsInfo(){
  const {showPlace,keepGPS}=locationPolicy($('#gpsMode').value)
- $('#placeBox').hidden=!showPlace||!current?.gps
+ $('#placeBox').hidden=!showPlace||!current
  $('#placeName').value=current?.place||''
- $('#placeHint').textContent=current?.suggestion?'Nearest listed place (approximate). Review the label before sharing.':'No town found within 25 km. Enter a name to show it on the photo.'
- $('#gpsInfo').textContent=!showPlace&&!keepGPS?'No place name or GPS will be included.':!current?'Uses location data from the original photo.':!current.gps?'No GPS detected in this photo. No location will be added.':keepGPS?'Exact GPS is embedded in the JPEG and visible to recipients.':'Only the visible place name is shared. Exact GPS is not embedded.'
+ $('#placeHint').textContent=!current?.gps?'Type a place to show it at bottom left. This does not add GPS coordinates.':current?.suggestion?'Nearest listed place (approximate). Review the label before sharing.':'No town found within 25 km. Enter a name to show it on the photo.'
+ $('#gpsInfo').textContent=!showPlace&&!keepGPS?'No place name or GPS will be included.':!current?'Uses location data from the original photo.':!current.gps?'No GPS was available in the selected copy. Try the original camera file.':keepGPS?'Exact GPS is embedded in the JPEG and visible to recipients.':'Only the visible place name is shared. Exact GPS is not embedded.'
 }
 async function read(p){
 if(p.data)return
@@ -87,6 +87,9 @@ let x=await exifr.parse(p.file,{makerNote:true}).catch(()=>({}))||{},s=x.Exposur
 const captured=[x.DateTimeOriginal,x.CreateDate].find(d=>d instanceof Date&&Number.isFinite(d.getTime()))
 p.monthYear=captured?captured.toLocaleDateString('en-US',{month:'long',year:'numeric'}):''
 p.gps=sourceLocation(x)
+if(!p.gps){
+ try{p.gps=sourceLocation(await exifr.gps(p.file)||{})}catch{}
+}
 p.suggestion=''
 try{p.suggestion=nearbyName(p.gps)}catch{}
 p.place=p.suggestion
@@ -124,12 +127,12 @@ if(wide){
 }
 let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
 let r=Math.min((classic?1040:1008)/img.width,(h-top-bot)/img.height),a=img.width*r,b=img.height*r,y=top+(h-top-bot-b)/2
-// One black pixel at 1080px output width, independent of frame shape.
-const edge=scale/g.getTransform().a
+// Three black pixels at 1080px output width, independent of frame shape.
+const edge=3*scale/g.getTransform().a
 g.fillStyle='#000'
 g.fillRect((w-a)/2-edge,y-edge,a+2*edge,b+2*edge)
 g.imageSmoothingQuality='high';g.drawImage(img,(w-a)/2,y,a,b)
-const locationLabel=locationPolicy($('#gpsMode').value).showPlace&&p.gps&&p.place
+const locationLabel=locationPolicy($('#gpsMode').value).showPlace&&p.place
 if(locationLabel||p.monthYear){
  g.save()
  g.beginPath();g.rect((w-a)/2,y,a,b);g.clip()
@@ -182,16 +185,29 @@ line(camera,36,y-44,'bold 33px','left',lens?403:1008);line(lens,1044,y-44,'28px'
 line(spec,540,y+b+47,'bold 32px','center',1008);line(sim,540,y+b+(spec?94:47),'29px','center',1008,true)
 }
 function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
-async function show(){
-lock(true);bitmap?.close();bitmap=null;current=photos[list.selectedIndex];updateMetadataNotice();info.textContent='Reading photo…'
-try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
-catch{c.hidden=true;info.textContent='Cannot open '+current.file.name+'. Try an original JPEG.'}finally{lock(false)}
+async function show(firstLoad=false){
+lock(true);bitmap?.close();bitmap=null
+const skipped=[]
+try{
+do{
+current=photos[list.selectedIndex];updateMetadataNotice();info.textContent='Reading photo…'
+try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
+catch{
+ bitmap?.close();bitmap=null;c.hidden=true
+ skipped.push(current.file.name)
+ if(!firstLoad||list.selectedIndex+1>=photos.length)break
+ list.selectedIndex++
 }
-function load(files){if(busy||!files.length)return;photos=Array.from(files,file=>({file}));list.replaceChildren(...photos.map((p,i)=>new Option((i+1)+' / '+photos.length+'   '+p.file.name,i)));list.hidden=all.hidden=photos.length<2;show()}
+}while(true)
+$('#drop').hidden=false
+info.textContent='Cannot open '+skipped.join(', ')+'. Try a JPEG or PNG copy.'
+}finally{lock(false)}
+}
+function load(files){if(busy||!files.length)return;photos=Array.from(files,file=>({file}));list.replaceChildren(...photos.map((p,i)=>new Option((i+1)+' / '+photos.length+'   '+p.file.name,i)));list.hidden=all.hidden=photos.length<2;show(true)}
 $('#add').onclick=$('#drop').onclick=()=>$('#files').click()
 $('#files').onchange=e=>{load(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files)}
-list.onchange=show
+list.onchange=()=>show()
 inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();updateMetadataNotice(current);draw()})
 const autoHelp=$('#fitHelp').textContent
 function updateFitHelp(){
@@ -201,7 +217,7 @@ function updateFitHelp(){
  help.hidden=!help.textContent
 }
 updateFitHelp()
-$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{updateFitHelp();$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
+$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{updateFitHelp();$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
 $('#placeName').oninput=()=>{if(current){current.place=$('#placeName').value.trim();draw()}}
 $('#gpsMode').onchange=()=>{gpsInfo();draw()}
 const out=document.createElement('canvas')

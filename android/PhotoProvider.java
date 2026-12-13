@@ -10,13 +10,19 @@ import java.util.UUID;
 
 public final class PhotoProvider extends ContentProvider {
     static Uri prepare(Context context,byte[] data) throws IOException {
+        File file = newImage(context);
+        try(FileOutputStream out = new FileOutputStream(file)){out.write(data);}
+        return uriFor(file);
+    }
+    static File newImage(Context context) {
         File dir = new File(context.getCacheDir(),"shared");
         dir.mkdirs();
         File[] files = dir.listFiles();
         if(files!=null) for(File old:files)
             if(old.lastModified()<System.currentTimeMillis()-86400000L) old.delete();
-        File file = new File(dir,UUID.randomUUID()+".jpg");
-        try(FileOutputStream out = new FileOutputStream(file)){out.write(data);}
+        return new File(dir,UUID.randomUUID()+".jpg");
+    }
+    static Uri uriFor(File file) {
         return Uri.parse("content://com.deani77.framenotes.share/"+file.getName());
     }
     private File file(Uri uri) {

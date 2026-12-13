@@ -3,8 +3,8 @@
 #fitHelp[hidden]{display:none}
 *{box-sizing:border-box}body{margin:0;background:#edece7;color:#222821;font:14px system-ui}header,main{max-width:1260px;margin:auto;display:flex;gap:24px;padding:20px 4%;align-items:center}header{justify-content:space-between;border-bottom:1px solid #cccac2}b{font: bold 26px Georgia;letter-spacing:-1px}b:before{content:'◉';color:#bd572f;margin-right:9px}main{align-items:start}article{flex:1;min-width:0;position:sticky;top:20px;text-align:center}section{background:#faf9f5;padding:22px;border-radius:16px;width:338px}button,select,input{font:inherit;border:1px solid #d7d7ce;border-radius:8px;padding:10px;width:100%;background:white;color:inherit}button{cursor:pointer;background:#244934;color:white;font-weight:600;border:none;padding:13px}button:hover{background:#39684c}button:disabled{opacity:.45}header button{width:auto}label,small{display:block;color:#666960;font-size:12px;margin:12px 0 5px}div{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}label input{margin-top:5px}canvas{max-width:100%;max-height:72vh;box-shadow:0 9px 30px #20201522}#drop{height:65vh;background:#e4e3da;border:1px dashed #9b9e91;border-radius:14px;display:grid;place-content:center;cursor:pointer}#drop[hidden]{display:none}h1{font:32px Georgia;margin:12px}h3{margin:0}p{line-height:1.5;color:#65685d}#all{background:#e1e8de;color:#264530;margin-top:8px}hr{border:0;border-top:1px solid #ddd;margin:18px 0}@media(max-width:760px){main{display:block}article{position:static}section{width:100%}#drop{height:35vh}}
 </style>
-<header><b>Frame Notes</b><button id=add>＋ Add photos</button><input hidden type=file multiple accept="image/jpeg,image/png,image/webp" id=files></header>
-<main><article><aside id=drop><h1>Drop your photos here</h1>JPEG · PNG · WebP<p>Choose original JPEGs for camera details.<br>All processing stays on your device.</p></aside><canvas hidden></canvas><p id=status></p><select hidden id=list></select></article>
+<header><b>Frame Notes</b><button id=add>＋ Add photos</button><input hidden type=file multiple accept="image/*" id=files></header>
+<main><article><aside id=drop><h1>Drop your photos here</h1>JPEG · PNG · WebP · GIF · HEIC · AVIF and more<p>Formats depend on your device. Original JPEGs retain the most camera details.<br>All processing stays on your device.</p></aside><canvas hidden></canvas><p id=status></p><select hidden id=list></select></article>
 <section><h3>Frame</h3><label for=size>Frame shape</label><select id=size><option value=0 selected>Auto · original orientation (web)</option><option value="instagram">Instagram · auto by orientation</option><option value=566>Instagram landscape · 1.91:1</option><option value=607.5>Landscape · 16:9</option><option value=720>Landscape · 3:2</option><option value="feed">Mixed carousel · 4:5 fit</option><option value=1440>Portrait · 3:4</option><option value=1350>Portrait · 4:5</option><option value=1080>Square · 1:1</option><option value=810>Landscape · 4:3</option><option value=1920>Story · 9:16</option></select>
 <small id=fitHelp>Landscape uses 1.91:1, portrait 4:5 and square 1:1. For mixed slides use the carousel preset.</small><small>High resolution · 1–5 MB per JPEG<br>Dimensions adjust to fit the file size.</small><label for=tone>Border</label><select id=tone><option value="#f7f3ea">Classic Film</option><option value="#ffffff">White</option><option value="#f6f1e6">Warm paper</option><option value="#171817">Black</option></select><aside id=credit><label for=signature>Signature · all photos</label><input id=signature value="" placeholder="Leave blank to hide"></aside><label for=gpsMode>Location sharing · all photos</label><select id=gpsMode><option value=label selected>Show place name only (no GPS)</option><option value=both>Show place name and keep exact GPS</option><option value=file>Keep exact GPS in file only</option><option value=off>Hide place and omit GPS</option></select><aside id=placeBox hidden><label for=placeName>Place name · this photo</label><input id=placeName placeholder="Enter a location or leave blank"><small id=placeHint></small></aside><small id=gpsInfo>Uses only coordinates in the original photo.</small><small>Offline place names adapted from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></small><hr><h3>Photo details</h3><small>Edit any line or clear it to hide it.</small><aside id=fields></aside><hr><button disabled id=share>Share photo via AirDrop</button><small id=hint aria-live=polite style="margin-bottom:12px">Choose AirDrop, then your iPhone. Shares the selected photo as a JPEG.</small><button disabled id=save>Save JPEG</button><button hidden id=all>Save all as ZIP</button></section></main>
 <script>
@@ -118,10 +118,10 @@ function exportLocation(blob,loc,mode){
 }
 function gpsInfo(){
  const {showPlace,keepGPS}=locationPolicy($('#gpsMode').value)
- $('#placeBox').hidden=!showPlace||!current?.gps
+ $('#placeBox').hidden=!showPlace||!current
  $('#placeName').value=current?.place||''
- $('#placeHint').textContent=current?.suggestion?'Nearest listed place (approximate). Review the label before sharing.':'No town found within 25 km. Enter a name to show it on the photo.'
- $('#gpsInfo').textContent=!showPlace&&!keepGPS?'No place name or GPS will be included.':!current?'Uses location data from the original photo.':!current.gps?'No GPS detected in this photo. No location will be added.':keepGPS?'Exact GPS is embedded in the JPEG and visible to recipients.':'Only the visible place name is shared. Exact GPS is not embedded.'
+ $('#placeHint').textContent=!current?.gps?'Type a place to show it at bottom left. This does not add GPS coordinates.':current?.suggestion?'Nearest listed place (approximate). Review the label before sharing.':'No town found within 25 km. Enter a name to show it on the photo.'
+ $('#gpsInfo').textContent=!showPlace&&!keepGPS?'No place name or GPS will be included.':!current?'Uses location data from the original photo.':!current.gps?'No GPS was available in the selected copy. Try the original camera file.':keepGPS?'Exact GPS is embedded in the JPEG and visible to recipients.':'Only the visible place name is shared. Exact GPS is not embedded.'
 }
 async function read(p){
 if(p.data)return
@@ -129,6 +129,9 @@ let x=await exifr.parse(p.file,{makerNote:true}).catch(()=>({}))||{},s=x.Exposur
 const captured=[x.DateTimeOriginal,x.CreateDate].find(d=>d instanceof Date&&Number.isFinite(d.getTime()))
 p.monthYear=captured?captured.toLocaleDateString('en-US',{month:'long',year:'numeric'}):''
 p.gps=sourceLocation(x)
+if(!p.gps){
+ try{p.gps=sourceLocation(await exifr.gps(p.file)||{})}catch{}
+}
 p.suggestion=''
 try{p.suggestion=nearbyName(p.gps)}catch{}
 p.place=p.suggestion
@@ -166,12 +169,12 @@ if(wide){
 }
 let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
 let r=Math.min((classic?1040:1008)/img.width,(h-top-bot)/img.height),a=img.width*r,b=img.height*r,y=top+(h-top-bot-b)/2
-// One black pixel at 1080px output width, independent of frame shape.
-const edge=scale/g.getTransform().a
+// Three black pixels at 1080px output width, independent of frame shape.
+const edge=3*scale/g.getTransform().a
 g.fillStyle='#000'
 g.fillRect((w-a)/2-edge,y-edge,a+2*edge,b+2*edge)
 g.imageSmoothingQuality='high';g.drawImage(img,(w-a)/2,y,a,b)
-const locationLabel=locationPolicy($('#gpsMode').value).showPlace&&p.gps&&p.place
+const locationLabel=locationPolicy($('#gpsMode').value).showPlace&&p.place
 if(locationLabel||p.monthYear){
  g.save()
  g.beginPath();g.rect((w-a)/2,y,a,b);g.clip()
@@ -224,16 +227,29 @@ line(camera,36,y-44,'bold 33px','left',lens?403:1008);line(lens,1044,y-44,'28px'
 line(spec,540,y+b+47,'bold 32px','center',1008);line(sim,540,y+b+(spec?94:47),'29px','center',1008,true)
 }
 function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
-async function show(){
-lock(true);bitmap?.close();bitmap=null;current=photos[list.selectedIndex];updateMetadataNotice();info.textContent='Reading photo…'
-try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
-catch{c.hidden=true;info.textContent='Cannot open '+current.file.name+'. Try an original JPEG.'}finally{lock(false)}
+async function show(firstLoad=false){
+lock(true);bitmap?.close();bitmap=null
+const skipped=[]
+try{
+do{
+current=photos[list.selectedIndex];updateMetadataNotice();info.textContent='Reading photo…'
+try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
+catch{
+ bitmap?.close();bitmap=null;c.hidden=true
+ skipped.push(current.file.name)
+ if(!firstLoad||list.selectedIndex+1>=photos.length)break
+ list.selectedIndex++
 }
-function load(files){if(busy||!files.length)return;photos=Array.from(files,file=>({file}));list.replaceChildren(...photos.map((p,i)=>new Option((i+1)+' / '+photos.length+'   '+p.file.name,i)));list.hidden=all.hidden=photos.length<2;show()}
+}while(true)
+$('#drop').hidden=false
+info.textContent='Cannot open '+skipped.join(', ')+'. Try a JPEG or PNG copy.'
+}finally{lock(false)}
+}
+function load(files){if(busy||!files.length)return;photos=Array.from(files,file=>({file}));list.replaceChildren(...photos.map((p,i)=>new Option((i+1)+' / '+photos.length+'   '+p.file.name,i)));list.hidden=all.hidden=photos.length<2;show(true)}
 $('#add').onclick=$('#drop').onclick=()=>$('#files').click()
 $('#files').onchange=e=>{load(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files)}
-list.onchange=show
+list.onchange=()=>show()
 inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();updateMetadataNotice(current);draw()})
 const autoHelp=$('#fitHelp').textContent
 function updateFitHelp(){
@@ -243,7 +259,7 @@ function updateFitHelp(){
  help.hidden=!help.textContent
 }
 updateFitHelp()
-$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{updateFitHelp();$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
+$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{updateFitHelp();$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
 $('#placeName').oninput=()=>{if(current){current.place=$('#placeName').value.trim();draw()}}
 $('#gpsMode').onchange=()=>{gpsInfo();draw()}
 const out=document.createElement('canvas')
