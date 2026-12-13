@@ -1,7 +1,17 @@
 const $=s=>document.querySelector(s), c=$('canvas'),g=c.getContext('2d'), info=$('#status'),list=$('#list'),save=$('#save'),all=$('#all')
 let photos=[],current,bitmap,busy=false
 $('#fields').innerHTML=['Camera','Lens','ISO','Aperture','Shutter speed','Focal length','Film simulation'].map((s,i)=>(i===2?'<div>':i===6?'</div>':'')+'<label>'+s+'<input disabled></label>').join('')
-const inputs=[...document.querySelectorAll('label input')]
+const inputs=[...document.querySelectorAll('#fields input')]
+const metadataNotice=document.createElement('p')
+metadataNotice.setAttribute('role','status')
+info.after(metadataNotice)
+function updateMetadataNotice(photo){
+ const values=photo?.data
+ const required=['Camera','Lens','ISO','Aperture','Shutter speed','Focal length']
+ const missing=values?required.filter((_,i)=>!values[i]):[]
+ if(values && /^\s*FUJIFILM\b/i.test(values[0]) && !values[6])missing.push('Fujifilm film simulation')
+ metadataNotice.textContent=missing.length?'Missing: '+missing.join(', ')+'. Try the original camera JPEG via Browse.':''
+}
 function film(m){
 if(!m||String.fromCharCode(...m.slice(0,8))!=='FUJIFILM')return ''
 let v=new DataView(m.buffer,m.byteOffset,m.byteLength),u=i=>v.getUint16(i,true),a=v.getUint32(8,true),t={}
@@ -173,8 +183,8 @@ line(spec,540,y+b+47,'bold 32px','center',1008);line(sim,540,y+b+(spec?94:47),'2
 }
 function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
 async function show(){
-lock(true);bitmap?.close();bitmap=null;current=photos[list.selectedIndex];info.textContent='Reading photo…'
-try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
+lock(true);bitmap?.close();bitmap=null;current=photos[list.selectedIndex];updateMetadataNotice();info.textContent='Reading photo…'
+try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
 catch{c.hidden=true;info.textContent='Cannot open '+current.file.name+'. Try an original JPEG.'}finally{lock(false)}
 }
 function load(files){if(busy||!files.length)return;photos=Array.from(files,file=>({file}));list.replaceChildren(...photos.map((p,i)=>new Option((i+1)+' / '+photos.length+'   '+p.file.name,i)));list.hidden=all.hidden=photos.length<2;show()}
@@ -182,7 +192,7 @@ $('#add').onclick=$('#drop').onclick=()=>$('#files').click()
 $('#files').onchange=e=>{load(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files)}
 list.onchange=show
-inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();draw()})
+inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();updateMetadataNotice(current);draw()})
 const autoHelp=$('#fitHelp').textContent
 function updateFitHelp(){
  const help=$('#fitHelp')

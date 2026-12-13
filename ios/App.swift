@@ -1,6 +1,8 @@
 import UIKit
 import WebKit
 import Photos
+import PhotosUI
+import UniformTypeIdentifiers
 
 import SwiftUI
 
@@ -16,7 +18,7 @@ struct EditorView: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: Editor, context: Context) {}
 }
 
-final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelegate {
+final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelegate, PHPickerViewControllerDelegate {
     private var web: WKWebView!
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -49,9 +51,62 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
         web.callAsyncJavaScript("window.exportFinished(error)", arguments: ["error":error], in: nil, in: .page)
     }
 
+    private func showPhotoPicker() {
+        guard presentedViewController == nil else { return }
+        var configuration = PHPickerConfiguration()
+        configuration.filter = .images
+        configuration.selectionLimit = 1
+        configuration.preferredAssetRepresentationMode = .current
+        let picker = PHPickerViewController(configuration: configuration)
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+
+    private func importFailed(_ error: String) {
+        web.callAsyncJavaScript("window.originalPhotoImportFailed(error)",
+                                arguments: ["error": error], in: nil, in: .page)
+    }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let provider = results.first?.itemProvider else {
+            importFailed("")
+            return
+        }
+        // Ask for the current image file, not a UIKit image or a forced JPEG conversion.
+        provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { [weak self] url, _ in
+            // The provider's temporary URL is only valid inside this callback.
+            guard let url, let data = try? Data(contentsOf: url),
+                  data.starts(with: [255, 216, 255]) else {
+                DispatchQueue.main.async {
+                    self?.importFailed("Could not read an original JPEG from Photos. Try Browse files.")
+                }
+                return
+            }
+            let proposed = provider.suggestedName ?? url.lastPathComponent
+            let stem = (proposed as NSString).deletingPathExtension
+            let name = (stem.isEmpty ? "Photo" : stem) + ".jpg"
+            let base64 = data.base64EncodedString()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.web.callAsyncJavaScript("window.receiveOriginalPhoto(name, base64)",
+                                             arguments: ["name": name, "base64": base64],
+                                             in: nil, in: .page) { result in
+                    if case .failure = result {
+                        self.importFailed("Could not import this JPEG. Try Browse files.")
+                    }
+                }
+            }
+        }
+    }
+
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame, let body = message.body as? [String:String],
-              let encoded = body["data"], encoded.count <= 6_666_668,
+        guard message.frameInfo.isMainFrame, let body = message.body as? [String:String] else { return }
+        if body["action"] == "pickOriginal" {
+            showPhotoPicker()
+            return
+        }
+        guard let encoded = body["data"], encoded.count <= 6_666_668,
               let data = Data(base64Encoded: encoded), (1_000_000...5_000_000).contains(data.count), data.starts(with: [255,216,255])
         else { finish("Invalid JPEG."); return }
         if body["action"] == "share" {

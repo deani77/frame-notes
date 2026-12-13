@@ -36,6 +36,30 @@ $('#drop').querySelector('h1').textContent='Tap to choose photos'
 for(const event of ["input","change"])document.removeEventListener(event,resetShare,true)
 resetShare=()=>{readyPhoto=null;hint.textContent=help}
 for(const event of ["input","change"])document.addEventListener(event,resetShare,true)
+if(ios){
+ const add=$('#add'), browse=document.createElement('button')
+ browse.textContent='Browse files'
+ browse.onclick=()=>$('#files').click()
+ $('#fields').before(browse)
+ const pick=()=>{
+  if(busy)return
+  lock(true)
+  hint.textContent='Choose an original JPEG…'
+  ios.postMessage({action:'pickOriginal'})
+ }
+ add.onclick=$('#drop').onclick=pick
+ window.originalPhotoImportFailed=error=>{
+  hint.textContent=error||help
+  lock(false)
+ }
+ window.receiveOriginalPhoto=(name,base64)=>{
+  const decoded=atob(base64), bytes=new Uint8Array(decoded.length)
+  for(let i=0;i<decoded.length;i++)bytes[i]=decoded.charCodeAt(i)
+  hint.textContent=help
+  lock(false)
+  load([new File([bytes],name,{type:'image/jpeg'})])
+ }
+}
 let pending
 window.exportFinished=error=>{
  if(!pending)return
