@@ -11,6 +11,7 @@ jobs:
       - name: Verify offline location data and JPEG metadata
         run: |
           node tests/location.cjs
+          node tests/formats.cjs
           sh build.sh
           git diff --exit-code --stat -- Frame-Notes.html
       - uses: actions/setup-java@v4
@@ -30,6 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: command -v xcodegen || brew install xcodegen
+      - run: swiftc ios/PhotoImport.swift tests/import.swift -o "$RUNNER_TEMP/check-import" && "$RUNNER_TEMP/check-import"
       - run: sh ios/build.sh
       - uses: actions/upload-artifact@v4
         with:
