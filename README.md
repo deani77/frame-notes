@@ -14,7 +14,9 @@ Exports fit the whole photo and target 1–5 MB per JPEG by adjusting resolution
 
 ## Instagram framing
 
-**Instagram iPhone · 4:5 fit** places the complete frame in the middle of a 4:5 JPEG. A centered square or 3:4 crop removes only background. Use this before AirDrop or saving to Photos. For a carousel, export all photos with this same setting. Zooming or moving the crop in Instagram may still cut off details.
+**Instagram · auto by orientation** exports landscape photos at the wide feed ratio (1080 × 566 proportions), portraits at 4:5 and square photos at 1:1. The wide preset fits the full 4:3 frame inside the JPEG with side margins. Choose **Instagram landscape · 1.91:1** to force that shape across a landscape carousel. The 16:9 and 3:2 presets are also available.
+
+**Mixed carousel · 4:5 fit** places the complete frame in the middle of a 4:5 JPEG. A centered square or 3:4 crop removes only background. Use this before AirDrop or saving to Photos. For a carousel, export all photos with this same setting. Zooming or moving the crop in Instagram may still cut off details.
 
 For Instagram on the web, choose **Auto** in Frame Notes and **Original** in the upload dialog. Auto retains the previous orientation-based frame shapes (4:3 landscape, 4:5 portrait, 1:1 square). All options resize for the 1–5 MB export range.
 
