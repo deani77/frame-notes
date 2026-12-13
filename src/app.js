@@ -18,16 +18,28 @@ p.data=[(model.toUpperCase().startsWith(make.toUpperCase())?'':make+' ')+model,x
 function draw(img=bitmap,p=current,scale=1,c=window.document.querySelector("canvas")){
 const g=c.getContext("2d")
 if(!img)return
-const feed=$('#size').value==='feed'
-let w=1080,h=feed?1080:+$('#size').value||(img.width>img.height?810:img.width===img.height?1080:1350),dark=$('#tone').value==='#171817',classic=$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
-const frameHeight=feed?1350:h
-c.width=w*scale;c.height=frameHeight*scale
+const shape=$('#size').value
+const feed=shape==='feed'
+const wide=shape==='566'||(shape==='instagram'&&img.width>img.height)
+const autoHeight=img.width>img.height?810:img.width===img.height?1080:1350
+const w=1080,h=feed?1080:wide?810:Number(shape)||autoHeight
+const dark=$('#tone').value==='#171817',classic=$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
+const frameHeight=feed?1350:wide?566:h
+// Integer multiples of 16:9 at preview and export resolutions.
+if(shape==='607.5')scale=Math.round(scale*67.5)/67.5
+c.width=Math.round(w*scale);c.height=Math.round(frameHeight*scale)
 g.scale(scale,scale)
 g.fillStyle=$('#tone').value
 g.fillRect(0,0,w,frameHeight)
 // Center the whole framed square, including all labels, inside the 4:5 file.
 // A centered 3:4 crop leaves 1012.5 units across, so fit within 1000.
-if(feed){
+if(wide){
+ // Fit the full 4:3 composition inside 1080 x 566. A centered 16:9,
+ // 3:2 or 4:3 crop can remove side padding without clipping labels.
+ const fit=frameHeight/h
+ g.translate((w-w*fit)/2,0)
+ g.scale(fit,fit)
+}else if(feed){
  g.translate(40,175)
  g.scale(1000/1080,1000/1080)
 }
@@ -73,7 +85,7 @@ line(spec,540,y+b+47,'bold 32px','center',1008);line(sim,540,y+b+(spec?94:47),'2
 function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
 async function show(){
 lock(true);bitmap?.close();bitmap=null;current=photos[list.selectedIndex];info.textContent='Reading photo…'
-try{await read(current);bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · 1–5 MB target'}
+try{await read(current);bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
 catch{c.hidden=true;info.textContent='Cannot open '+current.file.name+'. Try an original JPEG.'}finally{lock(false)}
 }
 function load(files){if(busy||!files.length)return;photos=Array.from(files,file=>({file}));list.replaceChildren(...photos.map((p,i)=>new Option((i+1)+' / '+photos.length+'   '+p.file.name,i)));list.hidden=all.hidden=photos.length<2;show()}
@@ -82,12 +94,22 @@ $('#files').onchange=e=>{load(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files)}
 list.onchange=show
 inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();draw()})
-$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{$('#fitHelp').hidden=$('#size').value!=='feed';$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · 1–5 MB target'}
+const autoHelp=$('#fitHelp').textContent
+function updateFitHelp(){
+ const help=$('#fitHelp')
+ const messages={instagram:autoHelp,566:'Wide feed post. Side margins keep the full photo and labels visible.',feed:'Use this same 4:5 frame for every slide in a mixed carousel.'}
+ help.textContent=messages[$('#size').value]||''
+ help.hidden=!help.textContent
+}
+$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{updateFitHelp();$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
 const out=document.createElement('canvas')
 async function encode(img,p){
 let best=null
 try{
-for(let scale of (+$('#size').value===1920?[2,2.5,2.75]:[2,2.5,3])){
+const shape=$('#size').value
+const landscape=shape==='566'||(shape==='instagram'&&img.width>img.height)
+const scales=landscape?[3,3.5,4,4.5]:shape==='1920'?[2,2.5,2.75]:[2,2.5,3]
+for(let scale of scales){
 draw(img,p,scale,out)
 let lo=.45,hi=1,q=.99
 for(let n=0;n<10;n++){
