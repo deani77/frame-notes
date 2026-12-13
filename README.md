@@ -42,6 +42,8 @@ Run `node tests/location.cjs` with Node 20 or later to check the lookup and JPEG
 
 ## Mobile apps
 
+On iPhone, iPad and Android, the installed app is named **Photo Frame**. The GitHub repository and standalone web editor remain Frame Notes.
+
 Both apps embed the offline editor and use system photo selection, sharing and saving. Save all exports each JPEG separately. The first error stops a batch and reports the number saved. Use original JPEGs with metadata. HEIC and RAW are not supported.
 
 Under **Actions → Frame Notes mobile**, select a successful run and download its artifacts. Unzip the downloaded files before use.
