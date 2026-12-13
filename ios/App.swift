@@ -25,6 +25,7 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
         let config = WKWebViewConfiguration()
         config.userContentController.add(self, name: "photos")
         web = WKWebView(frame: .zero, configuration: config)
+        web.scrollView.pinchGestureRecognizer?.isEnabled = false
         web.navigationDelegate = self
         view.backgroundColor = UIColor(white: 0.94, alpha: 1)
         view.addSubview(web)

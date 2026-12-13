@@ -2,14 +2,28 @@
 header{padding:14px 5%;gap:8px}header b{font-size:23px}
 main{padding:12px 4% 28px}input,select,button{font-size:16px}
 section{padding:16px}canvas{max-height:43vh}#drop{height:32vh}
-#drop h1{font-size:24px}#save{background:#254c3a}
-#share,#all{background:#e1e8de;color:#254c3a;margin-top:8px}
+#drop h1{font-size:24px}
+:root{
+ --mobile-main:#72A8BA;--mobile-accent:#F294BF;--mobile-light:#B0C7CF;
+ --mobile-dark:#2C4047;--mobile-button-ink:#17282E;
+}
+header b,section{color:var(--mobile-dark)}
+header b::before{color:var(--mobile-accent)}
+section{background:var(--mobile-light)}
+section h3,section label,section small,section a{color:var(--mobile-dark)}
+#add,#save{background:var(--mobile-main);color:var(--mobile-button-ink)}
+#share,#all{background:#F6F8F8;color:var(--mobile-dark);margin-top:8px}
+header button:focus-visible,section :is(button,input,select,a):focus-visible{
+ outline:2px solid var(--mobile-dark);outline-offset:2px
+}
 #hint{font-size:14px;line-height:1.4}
 </style>
 <script>
 (()=>{
 const ios=window.webkit?.messageHandlers?.photos
 const gallery=ios?'Photos':'Gallery'
+document.title='Photo Frame'
+$('header b').textContent='Photo Frame'
 share.textContent='Share photo'
 save.textContent='Save to '+gallery
 all.textContent='Save all to '+gallery
@@ -90,5 +104,99 @@ async function run(action,batch=false){
 save.onclick=()=>run('save')
 all.onclick=()=>run('save',true)
 share.onclick=()=>run('share')
+})()
+</script>
+<style>
+#openPreview{width:auto;margin-top:10px}
+#photoPreview{box-sizing:border-box;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:10px;border:0;background:#102620;color:white}
+#photoPreview[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
+#photoPreview h2{margin:0;text-align:center;font-size:16px}
+#previewStage{position:relative;overflow:hidden;touch-action:none;min-width:0;min-height:0}
+#previewStage canvas{position:absolute;left:50%;top:50%;max-width:none;max-height:none;box-shadow:none;pointer-events:none}
+#previewTools{display:flex;justify-content:center;align-items:center;gap:6px}
+#previewTools button{width:auto;min-width:44px;padding:10px}
+</style>
+<dialog id="photoPreview" aria-labelledby="photoPreviewTitle">
+ <h2 id="photoPreviewTitle">Photo preview</h2>
+ <aside id="previewStage"><canvas aria-label="Framed photo"></canvas></aside>
+ <aside id="previewTools">
+  <button type="button" id="previewOut" aria-label="Zoom out">−</button>
+  <button type="button" id="previewIn" aria-label="Zoom in">+</button>
+  <button type="button" id="previewFit">Fit</button>
+  <output id="previewLevel" aria-live="polite">100%</output>
+  <button type="button" id="previewClose" autofocus>Close</button>
+ </aside>
+</dialog>
+<script>
+(()=>{
+const dialog=$('#photoPreview'), stage=$('#previewStage'), picture=stage.querySelector('canvas')
+const open=document.createElement('button'), pointers=new Map()
+open.type='button'
+open.id='openPreview'
+open.textContent='Zoom preview'
+open.hidden=true
+c.after(open)
+new MutationObserver(()=>open.hidden=c.hidden).observe(c,{attributes:true,attributeFilter:['hidden']})
+let scale=1,x=0,y=0,w=0,h=0
+function clamp(value,min,max){return Math.min(max,Math.max(min,value))}
+function paint(){
+ const bx=Math.max(0,(w*scale-stage.clientWidth)/2),by=Math.max(0,(h*scale-stage.clientHeight)/2)
+ x=clamp(x,-bx,bx); y=clamp(y,-by,by)
+ picture.style.transform='translate(-50%, -50%) translate('+x+'px, '+y+'px) scale('+scale+')'
+ const level=Math.round(scale*100)+'%', output=$('#previewLevel')
+ if(output.value!==level)output.value=level
+ $('#previewOut').disabled=scale<=1
+ $('#previewIn').disabled=scale>=4
+}
+function fit(){
+ if(!dialog.open)return
+ const ratio=Math.min(stage.clientWidth/picture.width,stage.clientHeight/picture.height)
+ w=picture.width*ratio; h=picture.height*ratio
+ picture.style.width=w+'px'; picture.style.height=h+'px'
+ scale=1;x=y=0;paint()
+}
+function zoom(next,from={x:0,y:0},to=from){
+ next=clamp(next,1,4)
+ const ratio=next/scale
+ x=to.x-(from.x-x)*ratio; y=to.y-(from.y-y)*ratio
+ scale=next;paint()
+}
+function measure(){
+ const [a,b]=pointers.values()
+ if(!a)return null
+ return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}:a
+}
+function point(e){
+ const rect=stage.getBoundingClientRect()
+ return {x:e.clientX-rect.left-rect.width/2,y:e.clientY-rect.top-rect.height/2}
+}
+stage.addEventListener('pointerdown',e=>{
+ if(pointers.size>=2||e.button!==0)return
+ stage.setPointerCapture(e.pointerId)
+ pointers.set(e.pointerId,point(e))
+})
+stage.addEventListener('pointermove',e=>{
+ if(!pointers.has(e.pointerId))return
+ const previous=measure()
+ pointers.set(e.pointerId,point(e))
+ const next=measure()
+ zoom(previous.d&&next.d?scale*next.d/previous.d:scale,previous,next)
+})
+for(const event of ['pointerup','pointercancel','lostpointercapture']){
+ stage.addEventListener(event,e=>pointers.delete(e.pointerId))
+}
+open.onclick=()=>{
+ if(busy||c.hidden||dialog.open)return
+ picture.width=c.width; picture.height=c.height
+ picture.getContext('2d').drawImage(c,0,0)
+ dialog.showModal()
+ fit()
+}
+$('#previewIn').onclick=()=>zoom(scale*1.5)
+$('#previewOut').onclick=()=>zoom(scale/1.5)
+$('#previewFit').onclick=fit
+$('#previewClose').onclick=()=>dialog.close()
+dialog.addEventListener('close',()=>{pointers.clear();picture.width=picture.height=1;open.focus()})
+new ResizeObserver(()=>{pointers.clear();fit()}).observe(stage)
 })()
 </script>

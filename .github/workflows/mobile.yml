@@ -8,6 +8,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Verify offline location data and JPEG metadata
+        run: |
+          node tests/location.cjs
+          sh build.sh
+          git diff --exit-code --stat -- Frame-Notes.html
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
