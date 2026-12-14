@@ -7,8 +7,15 @@ section{padding:16px}canvas{max-height:43vh}#drop{height:32vh}
 #hint{font-size:14px;line-height:1.4}
 </style>
 <script>
+// Allow 1% variation around 3:2 for camera-specific image dimensions.
+function mobileShape(shape,img){
+ if(shape!=='instagram'||img.width<=img.height)return shape
+ return Math.abs(2*img.width-3*img.height)<=.03*img.height?'1080':'566'
+}
+
 (()=>{
 document.querySelector('meta[name=viewport]').content='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no'
+$('footer').textContent='Photo Frame · Version 1.3.2 (9)'
 const ios=window.webkit?.messageHandlers?.photos
 const gallery=ios?'Photos':'Gallery'
 share.textContent='Share photo'

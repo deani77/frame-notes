@@ -22,7 +22,7 @@ Location suggestions use the nearest listed place within 25 km. Check the label 
 
 ## Instagram framing
 
-**Instagram · auto by orientation** keeps the full 3:2 landscape photo in a square frame (within 1% of 3:2). It exports other landscapes at the wide feed ratio (1080 × 566 proportions), portraits at 4:5 and square photos at 1:1. The wide preset fits the full 4:3 frame inside the JPEG with side margins. Choose **Instagram landscape · 1.91:1** to force that shape across a landscape carousel. The 16:9 and 3:2 presets are also available.
+On iOS and Android, **Instagram · auto by orientation** keeps the full 3:2 landscape photo in a square frame (within 1% of 3:2). It exports other landscapes at the wide feed ratio (1080 × 566 proportions), portraits at 4:5 and square photos at 1:1. On the web all Instagram Auto landscapes retain the wide ratio. The wide preset fits the full 4:3 frame inside the JPEG with side margins. Choose **Instagram landscape · 1.91:1** to force that shape across a landscape carousel. The 16:9 and 3:2 presets are also available.
 
 **Mixed carousel · 4:5 fit** places the complete frame in the middle of a 4:5 JPEG. A centered square or 3:4 crop removes only background. Use this before AirDrop or saving to Photos. For a carousel, export all photos with this same setting. Zooming or moving the crop in Instagram may still cut off details.
 
@@ -69,4 +69,4 @@ For iOS use Xcode and XcodeGen on macOS and run `sh ios/build.sh`. For project g
 
 Pinch on the framed photo to zoom from 1× to 4×. Drag to pan and select **Fit photo** to reset. **Zoom preview** opens a larger view with zoom buttons. Zooming only changes the preview. The saved image keeps the complete frame. In the mobile apps the editor stays at its normal scale.
 
-The editor footer shows the version and build. When releasing, update the footer in `src/page.html`, `ios/project.yml` and `android/AndroidManifest.xml` together, then run `sh build.sh`.
+The editor footer shows the version and build. When releasing, update the mobile footer in `src/mobile.html`, `ios/project.yml` and `android/AndroidManifest.xml` together, then run `sh build.sh`.
