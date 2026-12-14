@@ -1,4 +1,4 @@
-# Frame Notes
+# Photo Frame
 
 Frame photographs with camera and lens details, exposure settings, focal length and Fujifilm film simulation. All processing runs locally in the browser.
 
@@ -26,7 +26,7 @@ Location suggestions use the nearest listed place within 25 km. Check the label 
 
 **Mixed carousel · 4:5 fit** places the complete frame in the middle of a 4:5 JPEG. A centered square or 3:4 crop removes only background. Use this before AirDrop or saving to Photos. For a carousel, export all photos with this same setting. Zooming or moving the crop in Instagram may still cut off details.
 
-For Instagram on the web, choose **Auto** in Frame Notes and **Original** in the upload dialog. Auto retains the previous orientation-based frame shapes (4:3 landscape, 4:5 portrait, 1:1 square). All options resize for the 1–5 MB export range.
+For Instagram on the web, choose **Auto** in Photo Frame and **Original** in the upload dialog. Auto retains the previous orientation-based frame shapes (4:3 landscape, 4:5 portrait, 1:1 square). All options resize for the 1–5 MB export range.
 
 ## Development
 
@@ -42,7 +42,7 @@ Run `node tests/location.cjs` with Node 20 or later to check the lookup and JPEG
 
 ## Mobile apps
 
-On iPhone, iPad and Android, the installed app is named **Photo Frame**. The GitHub repository and standalone web editor remain Frame Notes.
+The web, iOS and Android editors share the **Photo Frame** name and colour scheme. The web file keeps the name `Frame-Notes.html` so existing bookmarks continue to work.
 
 Both apps embed the offline editor and use system photo selection, sharing and saving. Save all exports each JPEG separately. Unreadable photos and images outside the export size range are skipped and reported. A save permission or storage failure stops the batch and reports how many were saved.
 
