@@ -20,5 +20,5 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Photo Frame
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Save framed JPEG copies to your photo library.
-        MARKETING_VERSION: 1.3.1
-        CURRENT_PROJECT_VERSION: 8
+        MARKETING_VERSION: 1.3.2
+        CURRENT_PROJECT_VERSION: 9

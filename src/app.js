@@ -97,12 +97,17 @@ try{f=film(x.makerNote)}catch{}
 let model=x.Model||'',make=x.Make||''
 p.data=[(model.toUpperCase().startsWith(make.toUpperCase())?'':make+' ')+model,x.LensModel||'',x.ISO?'ISO '+x.ISO:'',x.FNumber?'f/'+x.FNumber:'',s?(s<=.5?'1/'+Math.round(1/s):+s.toFixed(2))+' s':'',x.FocalLength?Math.round(x.FocalLength)+' mm':'',f]
 }
+// Allow 1% variation for camera dimensions such as 6000 × 4000 or 6240 × 4168.
+function resolvedShape(shape,img){
+ if(shape!=='instagram'||img.width<=img.height)return shape
+ return Math.abs(2*img.width-3*img.height)<=.03*img.height?'1080':'566'
+}
 function draw(img=bitmap,p=current,scale=1,c=window.document.querySelector("canvas")){
 const g=c.getContext("2d")
 if(!img)return
-const shape=$('#size').value
+const shape=resolvedShape($('#size').value,img)
 const feed=shape==='feed'
-const wide=shape==='566'||(shape==='instagram'&&img.width>img.height)
+const wide=shape==='566'
 const autoHeight=img.width>img.height?810:img.width===img.height?1080:1350
 const w=1080,h=feed?1080:wide?810:Number(shape)||autoHeight
 const dark=$('#tone').value==='#171817',classic=$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
@@ -224,8 +229,8 @@ const out=document.createElement('canvas')
 async function encode(img,p){
 let best=null
 try{
-const shape=$('#size').value
-const landscape=shape==='566'||(shape==='instagram'&&img.width>img.height)
+const shape=resolvedShape($('#size').value,img)
+const landscape=shape==='566'
 const scales=landscape?[3,3.5,4,4.5]:shape==='1920'?[2,2.5,2.75]:[2,2.5,3]
 for(let scale of scales){
 draw(img,p,scale,out)
