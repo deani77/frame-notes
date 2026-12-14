@@ -23,6 +23,7 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
     override func viewDidLoad() {
         super.viewDidLoad()
         let config = WKWebViewConfiguration()
+        config.ignoresViewportScaleLimits = false
         config.userContentController.add(self, name: "photos")
         web = WKWebView(frame: .zero, configuration: config)
         web.scrollView.pinchGestureRecognizer?.isEnabled = false
@@ -39,6 +40,10 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
         ])
         let file = Bundle.main.url(forResource: "editor", withExtension: "html")!
         web.loadFileURL(file, allowingReadAccessTo: file)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,

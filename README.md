@@ -64,3 +64,9 @@ Under **Actions → Frame Notes mobile**, select a successful run and download i
 For Android install JDK 17, Android SDK Platform 35 and Build Tools 35.0.0. Set JAVA_HOME and ANDROID_HOME, then run `sh android/build.sh` with zip on your PATH. The APK is in build/android.
 
 For iOS use Xcode and XcodeGen on macOS and run `sh ios/build.sh`. For project generation alone run `sh mobile.sh && xcodegen generate --spec ios/project.yml`. Regenerate the embedded editor with `sh mobile.sh` after changing its sources.
+
+## Photo preview and version
+
+Pinch on the framed photo to zoom from 1× to 4×. Drag to pan and select **Fit photo** to reset. **Zoom preview** opens a larger view with zoom buttons. Zooming only changes the preview. The saved image keeps the complete frame. In the mobile apps the editor stays at its normal scale.
+
+The editor footer shows the version and build. When releasing, update the footer in `src/page.html`, `ios/project.yml` and `android/AndroidManifest.xml` together, then run `sh build.sh`.

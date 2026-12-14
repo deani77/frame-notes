@@ -1,0 +1,126 @@
+<style>
+#openPreview{width:auto;margin-top:10px}
+#photoPreview{box-sizing:border-box;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:10px;border:0;background:#102620;color:white}
+#photoPreview[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
+#photoPreview h2{margin:0;text-align:center;font-size:16px}
+#previewStage{position:relative;overflow:hidden;touch-action:none;min-width:0;min-height:0}
+#previewStage canvas{position:absolute;left:50%;top:50%;max-width:none;max-height:none;box-shadow:none;pointer-events:none}
+#previewTools{display:flex;justify-content:center;align-items:center;gap:6px}
+#previewTools button{width:auto;min-width:44px;padding:10px}
+</style>
+<dialog id="photoPreview" aria-labelledby="photoPreviewTitle">
+ <h2 id="photoPreviewTitle">Photo preview</h2>
+ <aside id="previewStage"><canvas aria-label="Framed photo"></canvas></aside>
+ <aside id="previewTools">
+  <button type="button" id="previewOut" aria-label="Zoom out">−</button>
+  <button type="button" id="previewIn" aria-label="Zoom in">+</button>
+  <button type="button" id="previewFit">Fit</button>
+  <output id="previewLevel" aria-live="polite">100%</output>
+  <button type="button" id="previewClose" autofocus>Close</button>
+ </aside>
+</dialog>
+<script>
+(()=>{
+const dialog=$('#photoPreview'), stage=$('#previewStage'), picture=stage.querySelector('canvas')
+const inline=$('#inlineStage'),open=document.createElement('button'),reset=document.createElement('button')
+reset.id='inlineFit'
+reset.type='button'
+reset.textContent='Fit photo'
+reset.hidden=true
+open.type='button'
+open.id='openPreview'
+open.textContent='Zoom preview'
+open.hidden=true
+inline.after(open,reset)
+new MutationObserver(()=>open.hidden=c.hidden).observe(c,{attributes:true,attributeFilter:['hidden']})
+function bindZoom(stage,picture,fullscreen){
+const pointers=new Map()
+let scale=1,x=0,y=0,w=0,h=0
+function clamp(value,min,max){return Math.min(max,Math.max(min,value))}
+function paint(){
+ const bx=Math.max(0,(w*scale-stage.clientWidth)/2),by=Math.max(0,(h*scale-stage.clientHeight)/2)
+ x=clamp(x,-bx,bx); y=clamp(y,-by,by)
+ picture.style.transform=(fullscreen?'translate(-50%, -50%) ':'')+'translate('+x+'px, '+y+'px) scale('+scale+')'
+ if(!fullscreen){reset.hidden=scale===1;return}
+ const level=Math.round(scale*100)+'%', output=$('#previewLevel')
+ if(output.value!==level)output.value=level
+ $('#previewOut').disabled=scale<=1
+ $('#previewIn').disabled=scale>=4
+}
+function fit(){
+ pointers.clear()
+ if(!fullscreen){
+  w=picture.clientWidth;h=picture.clientHeight
+  scale=1;x=y=0;paint();return
+ }
+ if(!dialog.open)return
+ const ratio=Math.min(stage.clientWidth/picture.width,stage.clientHeight/picture.height)
+ w=picture.width*ratio; h=picture.height*ratio
+ picture.style.width=w+'px'; picture.style.height=h+'px'
+ scale=1;x=y=0;paint()
+}
+function zoom(next,from={x:0,y:0},to=from){
+ next=clamp(next,1,4)
+ const ratio=next/scale
+ x=to.x-(from.x-x)*ratio; y=to.y-(from.y-y)*ratio
+ scale=next;paint()
+}
+function measure(){
+ const [a,b]=pointers.values()
+ if(!a)return null
+ return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}:a
+}
+function point(e){
+ const rect=stage.getBoundingClientRect()
+ return {x:e.clientX-rect.left-rect.width/2,y:e.clientY-rect.top-rect.height/2}
+}
+stage.addEventListener('pointerdown',e=>{
+ if(pointers.size>=2||e.button!==0)return
+ stage.setPointerCapture(e.pointerId)
+ pointers.set(e.pointerId,point(e))
+})
+stage.addEventListener('pointermove',e=>{
+ if(!pointers.has(e.pointerId))return
+ const previous=measure()
+ pointers.set(e.pointerId,point(e))
+ const next=measure()
+ zoom(previous.d&&next.d?scale*next.d/previous.d:scale,previous,next)
+})
+for(const event of ['pointerup','pointercancel','lostpointercapture']){
+ stage.addEventListener(event,e=>pointers.delete(e.pointerId))
+}
+// Trackpad pinch in Safari and Chromium. Touchscreens use pointer events.
+let startScale
+stage.addEventListener('gesturestart',e=>{e.preventDefault();startScale=scale})
+stage.addEventListener('gesturechange',e=>{
+ e.preventDefault()
+ if(pointers.size<2&&startScale)zoom(startScale*e.scale)
+})
+stage.addEventListener('wheel',e=>{
+ if(!e.ctrlKey)return
+ e.preventDefault()
+ zoom(scale*Math.exp(-e.deltaY/100),point(e))
+},{passive:false})
+new ResizeObserver(fit).observe(stage)
+if(!fullscreen){
+ reset.onclick=fit
+ new MutationObserver(fit).observe(picture,{attributes:true,attributeFilter:['hidden','width','height']})
+ return
+}
+open.onclick=()=>{
+ if(busy||c.hidden||dialog.open)return
+ picture.width=c.width; picture.height=c.height
+ picture.getContext('2d').drawImage(c,0,0)
+ dialog.showModal()
+ fit()
+}
+$('#previewIn').onclick=()=>zoom(scale*1.5)
+$('#previewOut').onclick=()=>zoom(scale/1.5)
+$('#previewFit').onclick=fit
+$('#previewClose').onclick=()=>dialog.close()
+dialog.addEventListener('close',()=>{pointers.clear();picture.width=picture.height=1;open.focus()})
+}
+bindZoom(inline,c,false)
+bindZoom(stage,picture,true)
+})()
+</script>
