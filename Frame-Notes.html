@@ -265,16 +265,17 @@ if(signature){
  const font='italic 24px "Bradley Hand", "Bradley Hand Bold", "Segoe Print", cursive'
  photoLabel([[signature,font]],true,details.length?(a-76)*.48:Math.min(a-42,a*.65))
 }
+// Anchor metadata to the fitted photo, including when the frame is wider.
+const left=(w-a)/2,right=left+a
 if(classic){
-let left=stamp?112:Math.min(100,(w-a)/2),right=w-left
 function label(s,x,y,font,align,color,tracking=0){
-g.fillStyle=color;g.textBaseline='middle';g.textAlign=align;g.font=font;g.letterSpacing=tracking+'px';g.fillText(s,x,y,align==="center"?w-2*left:align==="right"?(w-2*left)*.55:(w-2*left)*.45-34)}
+g.fillStyle=color;g.textBaseline='middle';g.textAlign=align;g.font=font;g.letterSpacing=tracking+'px';g.fillText(s,x,y,camera && lens ? a*(align==="right" ? .55 : .41) : a)}
 let ink='#282925',olive=({'Classic Neg.':'#9b603e','Velvia':'#a63c53','ASTIA':'#a87579','PROVIA':'#385c87','ACROS':'#333333'})[sim]||'#51665e'
 if(stamp)olive=ink
-label(camera,left,stamp?80:y-24,'bold 21px Helvetica Neue','left',ink,1.4)
-label(lens.replace(/^([A-Z]+)(\d)/,'$1 $2').replace(/(\d)-(\d)/g,'$1–$2').replace(/mmF/,'mm  F').replace(' OIS','  OIS'),right,stamp?80:y-24,'19px Helvetica Neue','right',ink,.4)
+label(camera,left,y-19,'bold 21px Helvetica Neue','left',ink,1.4)
+label(lens.replace(/^([A-Z]+)(\d)/,'$1 $2').replace(/(\d)-(\d)/g,'$1–$2').replace(/mmF/,'mm  F').replace(' OIS','  OIS'),right,y-19,'19px Helvetica Neue','right',ink,.4)
 
-let base=stamp?h-80:y+b+26, span=right-left
+let base=y+b+19, span=right-left
 g.textAlign='left';g.textBaseline='middle'
 g.font='bold 16px Helvetica Neue';g.letterSpacing='1.5px'
 let filmName=sim.toUpperCase(), filmWidth=Math.min(g.measureText(filmName).width,span*.4)
@@ -285,13 +286,15 @@ g.fillText(filmName,right-filmWidth,base+1,filmWidth)
 }
 if(spec){
 g.fillStyle=ink;g.font='500 21px Helvetica Neue';g.letterSpacing='.4px'
-g.fillText(spec.replace(' s ','s '),left,base,span-(sim?filmWidth+50:0))
+g.fillText(spec.replace(' s ','s '),left,base,Math.max(1,span-(sim?filmWidth+40:0)))
 }
 return
 }
 function line(str,x,y,font,align,max,soft=false){g.fillStyle=soft?(dark?'#ccc':'#565650'):(dark?'white':'#171717');g.textBaseline='middle';g.textAlign=align;g.font=font+' Arial';g.fillText(str,x,y,max)}
-line(camera,36,y-44,'bold 33px','left',lens?403:1008);line(lens,1044,y-44,'28px','right',camera?580:1008,true)
-line(spec,540,y+b+47,'bold 32px','center',1008);line(sim,540,y+b+(spec?94:47),'29px','center',1008,true)
+line(camera,left,y-27,'bold 33px','left',lens?a*.4:a)
+line(lens,right,y-27,'28px','right',camera?a*.57:a,true)
+line(spec,w/2,y+b+27,'bold 32px','center',a)
+line(sim,w/2,y+b+(spec?63:27),'29px','center',a,true)
 }
 function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;filmMenu.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
 async function show(firstLoad=false){
