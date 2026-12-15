@@ -2,6 +2,42 @@ const $=s=>document.querySelector(s), c=$('canvas'),g=c.getContext('2d'), info=$
 let photos=[],current,bitmap,busy=false
 $('#fields').innerHTML=['Camera','Lens','ISO','Aperture','Shutter speed','Focal length','Film simulation'].map((s,i)=>(i===2?'<div>':i===6?'</div>':'')+'<label>'+s+'<input disabled></label>').join('')
 const inputs=[...document.querySelectorAll('#fields input')]
+// X-M5 still-photo modes, including the six monochrome filter variants.
+const filmChoices=['PROVIA','Velvia','ASTIA','Classic Chrome','REALA ACE',
+ 'PRO Neg. Hi','PRO Neg. Std','Classic Neg.','Nostalgic Neg.','ETERNA','ETERNA Bleach Bypass',
+ 'ACROS','ACROS + Ye','ACROS + R','ACROS + G',
+ 'Monochrome','Monochrome + Ye','Monochrome + R','Monochrome + G','Sepia']
+const filmNames={PROVIA:'PROVIA / Standard',Velvia:'Velvia / Vivid',ASTIA:'ASTIA / Soft',ETERNA:'ETERNA / Cinema'}
+const filmMenu=document.createElement('select')
+filmMenu.id='filmMenu'
+filmMenu.disabled=true
+filmMenu.add(new Option('From photo','detect'))
+filmMenu.add(new Option('Hide label','hide'))
+filmMenu.add(new Option('Camera Auto','AUTO'))
+for(const name of filmChoices)filmMenu.add(new Option(filmNames[name]||name,name))
+filmMenu.add(new Option('Custom name…','custom'))
+const customFilm=inputs[6]
+customFilm.parentElement.htmlFor=filmMenu.id
+customFilm.parentElement.append(filmMenu)
+$('#fields').append(customFilm)
+customFilm.setAttribute('aria-label','Custom film name')
+customFilm.placeholder='Enter film name'
+customFilm.style.display='none'
+function showFilm(photo){
+ filmMenu.options[0].text='From photo · '+(photo.detectedFilm||'Not detected')
+ filmMenu.value=photo.filmChoice||'detect'
+ customFilm.style.display=filmMenu.value==='custom'?'block':'none'
+ customFilm.value=photo.customFilm||''
+}
+filmMenu.onchange=()=>{
+ if(!current||!bitmap)return
+ const choice=current.filmChoice=filmMenu.value
+ current.data[6]=choice==='detect'?current.detectedFilm||'':choice==='hide'?'':choice==='custom'?current.customFilm||'':choice
+ showFilm(current)
+ if(choice==='custom')customFilm.focus()
+ updateMetadataNotice(current)
+ draw()
+}
 const metadataNotice=document.createElement('p')
 metadataNotice.setAttribute('role','status')
 info.after(metadataNotice)
@@ -9,7 +45,7 @@ function updateMetadataNotice(photo){
  const values=photo?.data
  const required=['Camera','Lens','ISO','Aperture','Shutter speed','Focal length']
  const missing=values?required.filter((_,i)=>!values[i]):[]
- if(values && /^\s*FUJIFILM\b/i.test(values[0]) && !values[6])missing.push('Fujifilm film simulation')
+ if(values && /^\s*FUJIFILM\b/i.test(values[0]) && !values[6] && photo.filmChoice!=='hide')missing.push('Fujifilm film simulation')
  metadataNotice.textContent=missing.length?'Missing: '+missing.join(', ')+'. Try the original camera JPEG via Browse.':''
 }
 function film(m){
@@ -95,23 +131,49 @@ try{p.suggestion=nearbyName(p.gps)}catch{}
 p.place=p.suggestion
 try{f=film(x.makerNote)}catch{}
 let model=x.Model||'',make=x.Make||''
+p.detectedFilm=f
 p.data=[(model.toUpperCase().startsWith(make.toUpperCase())?'':make+' ')+model,x.LensModel||'',x.ISO?'ISO '+x.ISO:'',x.FNumber?'f/'+x.FNumber:'',s?(s<=.5?'1/'+Math.round(1/s):+s.toFixed(2))+' s':'',x.FocalLength?Math.round(x.FocalLength)+' mm':'',f]
+}
+// Scallops are drawn in frame units at every export size.
+function stampBorder(g,w,h){
+ g.save()
+ const paper='#fff9e9', ground='#201c19'
+ g.fillStyle=paper
+ g.fillRect(14,14,w-28,h-28)
+ for(const flip of [false,true]){
+  g.save()
+  if(flip){g.translate(w,h);g.rotate(Math.PI)}
+  g.fillStyle=ground
+  for(const horizontal of [true,false]){
+   const length=horizontal?w:h
+   const count=Math.round((length-64)/36)
+   for(let i=0;i<=count;i++){
+    const t=32+i*(length-64)/count
+    g.beginPath()
+    if(horizontal)g.arc(t,14,10,0,2*Math.PI)
+    else g.arc(14,t,10,0,2*Math.PI)
+    g.fill()
+   }
+  }
+  g.restore()
+ }
+ g.restore()
 }
 function draw(img=bitmap,p=current,scale=1,c=window.document.querySelector("canvas")){
 const g=c.getContext("2d")
 if(!img)return
-const shape=$('#size').value
+const shape=frameShape(img)
 const feed=shape==='feed'
 const wide=shape==='566'||(shape==='instagram'&&img.width>img.height)
 const autoHeight=img.width>img.height?810:img.width===img.height?1080:1350
 const w=1080,h=feed?1080:wide?810:Number(shape)||autoHeight
-const dark=$('#tone').value==='#171817',classic=$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
+const dark=$('#tone').value==='#171817',stamp=$('#tone').value==='stamp',classic=stamp||$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
 const frameHeight=feed?1350:wide?566:h
 // Integer multiples of 16:9 at preview and export resolutions.
 if(shape==='607.5')scale=Math.round(scale*67.5)/67.5
 c.width=Math.round(w*scale);c.height=Math.round(frameHeight*scale)
 g.scale(scale,scale)
-g.fillStyle=$('#tone').value
+g.fillStyle=stamp?'#201c19':$('#tone').value
 g.fillRect(0,0,w,frameHeight)
 // Center the whole framed square, including all labels, inside the 4:5 file.
 // A centered 3:4 crop leaves 1012.5 units across, so fit within 1000.
@@ -125,38 +187,53 @@ if(wide){
  g.translate(40,175)
  g.scale(1000/1080,1000/1080)
 }
+if(stamp)stampBorder(g,w,h)
 let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
-let r=Math.min((classic?1040:1008)/img.width,(h-top-bot)/img.height),a=img.width*r,b=img.height*r,y=top+(h-top-bot-b)/2
+if(stamp){top=camera||lens?116:80;bot=spec||sim?116:80}
+let r=Math.min((stamp?908:classic?1040:1008)/img.width,(h-top-bot)/img.height),a=img.width*r,b=img.height*r,y=top+(h-top-bot-b)/2
 // Three black pixels at 1080px output width, independent of frame shape.
 const edge=3*scale/g.getTransform().a
 g.fillStyle='#000'
 g.fillRect((w-a)/2-edge,y-edge,a+2*edge,b+2*edge)
 g.imageSmoothingQuality='high';g.drawImage(img,(w-a)/2,y,a,b)
 const locationLabel=locationPolicy($('#gpsMode').value).showPlace&&p.place
-if(locationLabel||p.monthYear){
+// Stroke first so the cream lettering keeps its full weight.
+function photoLabel(lines,right,limit){
  g.save()
  g.beginPath();g.rect((w-a)/2,y,a,b);g.clip()
- g.textAlign='left';g.textBaseline='bottom';g.font='italic 20px Georgia'
- g.shadowColor='rgba(0,0,0,.95)';g.shadowBlur=3*scale;g.shadowOffsetY=scale
- g.fillStyle='rgba(255,255,255,.96)'
- const leftX=(w-a)/2+17,bottomY=y+b-13
- const maxLabelWidth=Math.max(1,(a-46)*(classic&&signature ? .52 : 1))
- if(locationLabel)g.fillText(locationLabel,leftX,bottomY-(p.monthYear?24:0),maxLabelWidth)
- if(p.monthYear){
-  g.font='italic 18px Georgia'
-  g.fillText(p.monthYear,leftX,bottomY,maxLabelWidth)
- }
+ g.textAlign=right?'right':'left';g.textBaseline='middle';g.letterSpacing='0px'
+ const maxWidth=Math.max(1,limit)
+ const x=right?(w+a)/2-21:(w-a)/2+21
+ const lastY=y+b-27
+ g.strokeStyle='#000';g.lineWidth=2;g.lineJoin='round'
+ g.fillStyle='#fff6df'
+ lines.forEach(([text,font],i)=>{
+  g.font=font
+  const baseline=lastY-(lines.length-1-i)*24
+  g.strokeText(text,x,baseline,maxWidth)
+  g.fillText(text,x,baseline,maxWidth)
+ })
  g.restore()
 }
+const details=[]
+if(locationLabel)details.push([locationLabel,'italic 20px Georgia'])
+if(p.monthYear)details.push([p.monthYear,'italic 18px Georgia'])
+if(details.length)photoLabel(details,false,signature?(a-76)*.52:a-42)
+if(signature){
+ const font='italic 24px "Bradley Hand", "Bradley Hand Bold", "Segoe Print", cursive'
+ photoLabel([[signature,font]],true,details.length?(a-76)*.48:Math.min(a-42,a*.65))
+}
+// Anchor metadata to the fitted photo, including when the frame is wider.
+const left=(w-a)/2,right=left+a
 if(classic){
-let left=Math.min(100,(w-a)/2),right=w-left
 function label(s,x,y,font,align,color,tracking=0){
-g.fillStyle=color;g.textBaseline='middle';g.textAlign=align;g.font=font;g.letterSpacing=tracking+'px';g.fillText(s,x,y,align==="center"?w-2*left:align==="right"?(w-2*left)*.55:(w-2*left)*.45-34)}
+g.fillStyle=color;g.textBaseline='middle';g.textAlign=align;g.font=font;g.letterSpacing=tracking+'px';g.fillText(s,x,y,camera && lens ? a*(align==="right" ? .55 : .41) : a)}
 let ink='#282925',olive=({'Classic Neg.':'#9b603e','Velvia':'#a63c53','ASTIA':'#a87579','PROVIA':'#385c87','ACROS':'#333333'})[sim]||'#51665e'
-label(camera,left,y-24,'bold 21px Helvetica Neue','left',ink,1.4)
-label(lens.replace(/^([A-Z]+)(\d)/,'$1 $2').replace(/(\d)-(\d)/g,'$1–$2').replace(/mmF/,'mm  F').replace(' OIS','  OIS'),right,y-24,'19px Helvetica Neue','right',ink,.4)
+if(stamp)olive=ink
+label(camera,left,y-19,'bold 21px Helvetica Neue','left',ink,1.4)
+label(lens.replace(/^([A-Z]+)(\d)/,'$1 $2').replace(/(\d)-(\d)/g,'$1–$2').replace(/mmF/,'mm  F').replace(' OIS','  OIS'),right,y-19,'19px Helvetica Neue','right',ink,.4)
 
-let base=y+b+26, span=right-left
+let base=y+b+19, span=right-left
 g.textAlign='left';g.textBaseline='middle'
 g.font='bold 16px Helvetica Neue';g.letterSpacing='1.5px'
 let filmName=sim.toUpperCase(), filmWidth=Math.min(g.measureText(filmName).width,span*.4)
@@ -167,31 +244,24 @@ g.fillText(filmName,right-filmWidth,base+1,filmWidth)
 }
 if(spec){
 g.fillStyle=ink;g.font='500 21px Helvetica Neue';g.letterSpacing='.4px'
-g.fillText(spec.replace(' s ','s '),left,base,span-(sim?filmWidth+50:0))
-}
-if(signature){
-g.save()
-g.beginPath();g.rect((w-a)/2,y,a,b);g.clip()
-g.textAlign='right';g.textBaseline='bottom';g.font='italic 20px Georgia';g.letterSpacing='.25px'
-g.shadowColor='rgba(0,0,0,.95)';g.shadowBlur=3*scale;g.shadowOffsetY=scale
-g.fillStyle='rgba(255,255,255,.94)'
-g.fillText(signature,(w+a)/2-17,y+b-13,(locationLabel||p.monthYear)?Math.max(1,(a-46)*.48):a*.65)
-g.restore()
+g.fillText(spec.replace(' s ','s '),left,base,Math.max(1,span-(sim?filmWidth+40:0)))
 }
 return
 }
 function line(str,x,y,font,align,max,soft=false){g.fillStyle=soft?(dark?'#ccc':'#565650'):(dark?'white':'#171717');g.textBaseline='middle';g.textAlign=align;g.font=font+' Arial';g.fillText(str,x,y,max)}
-line(camera,36,y-44,'bold 33px','left',lens?403:1008);line(lens,1044,y-44,'28px','right',camera?580:1008,true)
-line(spec,540,y+b+47,'bold 32px','center',1008);line(sim,540,y+b+(spec?94:47),'29px','center',1008,true)
+line(camera,left,y-27,'bold 33px','left',lens?a*.4:a)
+line(lens,right,y-27,'28px','right',camera?a*.57:a,true)
+line(spec,w/2,y+b+27,'bold 32px','center',a)
+line(sim,w/2,y+b+(spec?63:27),'29px','center',a,true)
 }
-function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
+function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;filmMenu.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
 async function show(firstLoad=false){
 lock(true);bitmap?.close();bitmap=null
 const skipped=[]
 try{
 do{
 current=photos[list.selectedIndex];updateMetadataNotice();info.textContent='Reading photo…'
-try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
+try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);showFilm(current);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
 catch{
  bitmap?.close();bitmap=null;c.hidden=true
  skipped.push(current.file.name)
@@ -208,23 +278,31 @@ $('#add').onclick=$('#drop').onclick=()=>$('#files').click()
 $('#files').onchange=e=>{load(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files)}
 list.onchange=()=>show()
-inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();updateMetadataNotice(current);draw()})
-const autoHelp=$('#fitHelp').textContent
+inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();if(i===6)current.customFilm=current.data[i];updateMetadataNotice(current);draw()})
+function frameShape(img){
+ const mode=$('#size').value
+ if(mode==='custom')return $('#ratio').value
+ // Match the iPhone Instagram fit for landscape camera photos near 3:2.
+ if(mode==='instagram'&&typeof mobileShape==='function')return mobileShape(mode,img)
+ return mode
+}
 function updateFitHelp(){
+ const mode=$('#size').value
+ $('#ratioBox').hidden=mode!=='custom'
  const help=$('#fitHelp')
- const messages={0:'Landscape uses 4:3, portrait 4:5 and square 1:1.',instagram:autoHelp,566:'Wide feed post. Side margins keep the full photo and labels visible.',feed:'Use this same 4:5 frame for every slide in a mixed carousel.'}
- help.textContent=messages[$('#size').value]||''
+ const messages={0:'Follows the photo’s orientation.',instagram:'Fits each photo for the Instagram feed.',1080:'Equal sides (1:1).',feed:'One 4:5 frame for every slide.',1920:'Vertical frame (9:16).'}
+ help.textContent=messages[mode]||''
  help.hidden=!help.textContent
 }
 updateFitHelp()
-$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{updateFitHelp();$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
+$('#signature').oninput=$('#size').onchange=$('#ratio').onchange=$('#tone').onchange=()=>{updateFitHelp();draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
 $('#placeName').oninput=()=>{if(current){current.place=$('#placeName').value.trim();draw()}}
 $('#gpsMode').onchange=()=>{gpsInfo();draw()}
 const out=document.createElement('canvas')
 async function encode(img,p){
 let best=null
 try{
-const shape=$('#size').value
+const shape=frameShape(img)
 const landscape=shape==='566'||(shape==='instagram'&&img.width>img.height)
 const scales=landscape?[3,3.5,4,4.5]:shape==='1920'?[2,2.5,2.75]:[2,2.5,3]
 for(let scale of scales){

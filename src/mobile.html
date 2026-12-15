@@ -1,4 +1,5 @@
 <style>
+html,body{touch-action:pan-x pan-y}
 header{padding:14px 5%;gap:8px}header b{font-size:23px}
 main{padding:12px 4% 28px}input,select,button{font-size:16px}
 section{padding:16px}canvas{max-height:43vh}#drop{height:32vh}
@@ -19,6 +20,12 @@ header button:focus-visible,section :is(button,input,select,a):focus-visible{
 #hint{font-size:14px;line-height:1.4}
 </style>
 <script>
+// Allow 1% variation around 3:2 for camera-specific image dimensions.
+function mobileShape(shape,img){
+ if(shape!=='instagram'||img.width<=img.height)return shape
+ return Math.abs(2*img.width-3*img.height)<=.03*img.height?'1080':'566'
+}
+
 (()=>{
 const ios=window.webkit?.messageHandlers?.photos
 const gallery=ios?'Photos':'Gallery'
@@ -153,6 +160,7 @@ const open=document.createElement('button'), pointers=new Map()
 open.type='button'
 open.id='openPreview'
 open.textContent='Zoom preview'
+c.addEventListener('click',()=>open.click())
 open.hidden=true
 c.after(open)
 new MutationObserver(()=>open.hidden=c.hidden).observe(c,{attributes:true,attributeFilter:['hidden']})
