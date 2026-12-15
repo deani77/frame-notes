@@ -10,4 +10,5 @@ cd "$(dirname "$0")"
   echo '</script><!--'
   cat vendor/exifr.LICENSE vendor/fflate.LICENSE
   echo '-->'
+  cat src/preview.html
 } > Frame-Notes.html

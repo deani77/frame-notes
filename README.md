@@ -1,4 +1,4 @@
-# Frame Notes
+# Photo Frame
 
 Frame photographs with camera and lens details, exposure settings, focal length and Fujifilm film simulation. All processing runs locally in the browser.
 
@@ -14,7 +14,7 @@ Exports fit the whole photo and target 1–5 MB per JPEG by adjusting resolution
 
 ## Photo details and privacy
 
-The default **Auto · original orientation (web)** frame follows each photo's orientation. Every photo has a black hairline around it. The lower left shows an editable nearby place and the capture month and year when available. Missing details are omitted. The signature is optional and starts blank.
+The default **Auto** frame follows each photo's orientation. Every photo has a black hairline around it. The lower left shows an editable nearby place and the capture month and year when available. Missing details are omitted. The signature is optional and starts blank.
 
 **By default, the frame can show the editable place name, but the JPEG does not include exact GPS coordinates.** If you need exact coordinates, choose one of the two **keep exact GPS** options. Anyone who receives that file can read the coordinates. **Hide place and omit GPS** removes both. This applies to the entire batch and does not change originals. Some phone pickers may omit location data before the editor receives the image.
 
@@ -22,11 +22,11 @@ Location suggestions use the nearest listed place within 25 km. Check the label 
 
 ## Instagram framing
 
-**Instagram · auto by orientation** exports landscape photos at the wide feed ratio (1080 × 566 proportions), portraits at 4:5 and square photos at 1:1. The wide preset fits the full 4:3 frame inside the JPEG with side margins. Choose **Instagram landscape · 1.91:1** to force that shape across a landscape carousel. The 16:9 and 3:2 presets are also available.
+**Instagram** fits portraits to 4:5 and square photos to 1:1. On iOS and Android, landscape photos within 1% of 3:2 also get a square frame. Other landscapes use 1.91:1. The web editor uses 1.91:1 for all Instagram landscapes. Select **Custom** to pick a fixed ratio.
 
-**Mixed carousel · 4:5 fit** places the complete frame in the middle of a 4:5 JPEG. A centered square or 3:4 crop removes only background. Use this before AirDrop or saving to Photos. For a carousel, export all photos with this same setting. Zooming or moving the crop in Instagram may still cut off details.
+**Carousel** places the complete frame in the middle of a 4:5 JPEG. A centered square or 3:4 crop removes only background. Use this before AirDrop or saving to Photos. For a carousel, export all photos with this same setting. Zooming or moving the crop in Instagram may still cut off details.
 
-For Instagram on the web, choose **Auto** in Frame Notes and **Original** in the upload dialog. Auto retains the previous orientation-based frame shapes (4:3 landscape, 4:5 portrait, 1:1 square). All options resize for the 1–5 MB export range.
+For Instagram on the web, choose **Auto** in Photo Frame and **Original** in the upload dialog. Auto retains the previous orientation-based frame shapes (4:3 landscape, 4:5 portrait, 1:1 square). All options resize for the 1–5 MB export range.
 
 ## Development
 
@@ -42,7 +42,11 @@ Run `node tests/location.cjs` with Node 20 or later to check the lookup and JPEG
 
 ## Mobile apps
 
-On iPhone, iPad and Android, the installed app is named **Photo Frame**. The GitHub repository and standalone web editor remain Frame Notes.
+The web, iOS and Android editors show Photo Frame 1.4 (10). The web file keeps its original name for existing bookmarks. Batch exports use Photo Frame.zip.
+
+Pinch and drag directly on the photo, then use **Fit photo** to reset. Tap the fitted photo or select **Zoom preview** for full screen. Zoom affects the preview only.
+
+Classic Film remains the default. Vintage Stamp adds scalloped cream paper. The film menu can read the original label, select an X-M5 simulation, hide it or enter a custom name. This only changes the label.
 
 Both apps embed the offline editor and use system photo selection, sharing and saving. Save all exports each JPEG separately. Unreadable photos and images outside the export size range are skipped and reported. A save permission or storage failure stops the batch and reports how many were saved.
 

@@ -12,6 +12,7 @@ jobs:
         run: |
           node tests/location.cjs
           node tests/formats.cjs
+          node tests/shapes.cjs
           sh build.sh
           git diff --exit-code --stat -- Frame-Notes.html
       - uses: actions/setup-java@v4
