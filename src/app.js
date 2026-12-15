@@ -2,6 +2,42 @@ const $=s=>document.querySelector(s), c=$('canvas'),g=c.getContext('2d'), info=$
 let photos=[],current,bitmap,busy=false
 $('#fields').innerHTML=['Camera','Lens','ISO','Aperture','Shutter speed','Focal length','Film simulation'].map((s,i)=>(i===2?'<div>':i===6?'</div>':'')+'<label>'+s+'<input disabled></label>').join('')
 const inputs=[...document.querySelectorAll('#fields input')]
+// X-M5 still-photo modes, including the six monochrome filter variants.
+const filmChoices=['PROVIA','Velvia','ASTIA','Classic Chrome','REALA ACE',
+ 'PRO Neg. Hi','PRO Neg. Std','Classic Neg.','Nostalgic Neg.','ETERNA','ETERNA Bleach Bypass',
+ 'ACROS','ACROS + Ye','ACROS + R','ACROS + G',
+ 'Monochrome','Monochrome + Ye','Monochrome + R','Monochrome + G','Sepia']
+const filmNames={PROVIA:'PROVIA / Standard',Velvia:'Velvia / Vivid',ASTIA:'ASTIA / Soft',ETERNA:'ETERNA / Cinema'}
+const filmMenu=document.createElement('select')
+filmMenu.id='filmMenu'
+filmMenu.disabled=true
+filmMenu.add(new Option('From photo','detect'))
+filmMenu.add(new Option('Hide label','hide'))
+filmMenu.add(new Option('Camera Auto','AUTO'))
+for(const name of filmChoices)filmMenu.add(new Option(filmNames[name]||name,name))
+filmMenu.add(new Option('Custom name…','custom'))
+const customFilm=inputs[6]
+customFilm.parentElement.htmlFor=filmMenu.id
+customFilm.parentElement.append(filmMenu)
+$('#fields').append(customFilm)
+customFilm.setAttribute('aria-label','Custom film name')
+customFilm.placeholder='Enter film name'
+customFilm.style.display='none'
+function showFilm(photo){
+ filmMenu.options[0].text='From photo · '+(photo.detectedFilm||'Not detected')
+ filmMenu.value=photo.filmChoice||'detect'
+ customFilm.style.display=filmMenu.value==='custom'?'block':'none'
+ customFilm.value=photo.customFilm||''
+}
+filmMenu.onchange=()=>{
+ if(!current||!bitmap)return
+ const choice=current.filmChoice=filmMenu.value
+ current.data[6]=choice==='detect'?current.detectedFilm||'':choice==='hide'?'':choice==='custom'?current.customFilm||'':choice
+ showFilm(current)
+ if(choice==='custom')customFilm.focus()
+ updateMetadataNotice(current)
+ draw()
+}
 const metadataNotice=document.createElement('p')
 metadataNotice.setAttribute('role','status')
 info.after(metadataNotice)
@@ -9,7 +45,7 @@ function updateMetadataNotice(photo){
  const values=photo?.data
  const required=['Camera','Lens','ISO','Aperture','Shutter speed','Focal length']
  const missing=values?required.filter((_,i)=>!values[i]):[]
- if(values && /^\s*FUJIFILM\b/i.test(values[0]) && !values[6])missing.push('Fujifilm film simulation')
+ if(values && /^\s*FUJIFILM\b/i.test(values[0]) && !values[6] && photo.filmChoice!=='hide')missing.push('Fujifilm film simulation')
  metadataNotice.textContent=missing.length?'Missing: '+missing.join(', ')+'. Try the original camera JPEG via Browse.':''
 }
 function film(m){
@@ -95,6 +131,7 @@ try{p.suggestion=nearbyName(p.gps)}catch{}
 p.place=p.suggestion
 try{f=film(x.makerNote)}catch{}
 let model=x.Model||'',make=x.Make||''
+p.detectedFilm=f
 p.data=[(model.toUpperCase().startsWith(make.toUpperCase())?'':make+' ')+model,x.LensModel||'',x.ISO?'ISO '+x.ISO:'',x.FNumber?'f/'+x.FNumber:'',s?(s<=.5?'1/'+Math.round(1/s):+s.toFixed(2))+' s':'',x.FocalLength?Math.round(x.FocalLength)+' mm':'',f]
 }
 // Scallops are drawn in frame units at every export size.
@@ -125,7 +162,7 @@ function stampBorder(g,w,h){
 function draw(img=bitmap,p=current,scale=1,c=window.document.querySelector("canvas")){
 const g=c.getContext("2d")
 if(!img)return
-const shape=$('#size').value
+const shape=frameShape(img)
 const feed=shape==='feed'
 const wide=shape==='566'||(shape==='instagram'&&img.width>img.height)
 const autoHeight=img.width>img.height?810:img.width===img.height?1080:1350
@@ -214,14 +251,14 @@ function line(str,x,y,font,align,max,soft=false){g.fillStyle=soft?(dark?'#ccc':'
 line(camera,36,y-44,'bold 33px','left',lens?403:1008);line(lens,1044,y-44,'28px','right',camera?580:1008,true)
 line(spec,540,y+b+47,'bold 32px','center',1008);line(sim,540,y+b+(spec?94:47),'29px','center',1008,true)
 }
-function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
+function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;filmMenu.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
 async function show(firstLoad=false){
 lock(true);bitmap?.close();bitmap=null
 const skipped=[]
 try{
 do{
 current=photos[list.selectedIndex];updateMetadataNotice();info.textContent='Reading photo…'
-try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
+try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);showFilm(current);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
 catch{
  bitmap?.close();bitmap=null;c.hidden=true
  skipped.push(current.file.name)
@@ -238,23 +275,31 @@ $('#add').onclick=$('#drop').onclick=()=>$('#files').click()
 $('#files').onchange=e=>{load(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files)}
 list.onchange=()=>show()
-inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();updateMetadataNotice(current);draw()})
-const autoHelp=$('#fitHelp').textContent
+inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();if(i===6)current.customFilm=current.data[i];updateMetadataNotice(current);draw()})
+function frameShape(img){
+ const mode=$('#size').value
+ if(mode==='custom')return $('#ratio').value
+ // Match the iPhone Instagram fit for landscape camera photos near 3:2.
+ if(mode==='instagram'&&typeof mobileShape==='function')return mobileShape(mode,img)
+ return mode
+}
 function updateFitHelp(){
+ const mode=$('#size').value
+ $('#ratioBox').hidden=mode!=='custom'
  const help=$('#fitHelp')
- const messages={0:'Landscape uses 4:3, portrait 4:5 and square 1:1.',instagram:autoHelp,566:'Wide feed post. Side margins keep the full photo and labels visible.',feed:'Use this same 4:5 frame for every slide in a mixed carousel.'}
- help.textContent=messages[$('#size').value]||''
+ const messages={0:'Follows the photo’s orientation.',instagram:'Fits each photo for the Instagram feed.',1080:'Equal sides (1:1).',feed:'One 4:5 frame for every slide.',1920:'Vertical frame (9:16).'}
+ help.textContent=messages[mode]||''
  help.hidden=!help.textContent
 }
 updateFitHelp()
-$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{updateFitHelp();draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
+$('#signature').oninput=$('#size').onchange=$('#ratio').onchange=$('#tone').onchange=()=>{updateFitHelp();draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
 $('#placeName').oninput=()=>{if(current){current.place=$('#placeName').value.trim();draw()}}
 $('#gpsMode').onchange=()=>{gpsInfo();draw()}
 const out=document.createElement('canvas')
 async function encode(img,p){
 let best=null
 try{
-const shape=$('#size').value
+const shape=frameShape(img)
 const landscape=shape==='566'||(shape==='instagram'&&img.width>img.height)
 const scales=landscape?[3,3.5,4,4.5]:shape==='1920'?[2,2.5,2.75]:[2,2.5,3]
 for(let scale of scales){
