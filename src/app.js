@@ -97,6 +97,31 @@ try{f=film(x.makerNote)}catch{}
 let model=x.Model||'',make=x.Make||''
 p.data=[(model.toUpperCase().startsWith(make.toUpperCase())?'':make+' ')+model,x.LensModel||'',x.ISO?'ISO '+x.ISO:'',x.FNumber?'f/'+x.FNumber:'',s?(s<=.5?'1/'+Math.round(1/s):+s.toFixed(2))+' s':'',x.FocalLength?Math.round(x.FocalLength)+' mm':'',f]
 }
+// Scallops are drawn in frame units at every export size.
+function stampBorder(g,w,h){
+ g.save()
+ const paper='#fff9e9', ground='#201c19'
+ g.fillStyle=paper
+ g.fillRect(14,14,w-28,h-28)
+ for(const flip of [false,true]){
+  g.save()
+  if(flip){g.translate(w,h);g.rotate(Math.PI)}
+  g.fillStyle=ground
+  for(const horizontal of [true,false]){
+   const length=horizontal?w:h
+   const count=Math.round((length-64)/36)
+   for(let i=0;i<=count;i++){
+    const t=32+i*(length-64)/count
+    g.beginPath()
+    if(horizontal)g.arc(t,14,10,0,2*Math.PI)
+    else g.arc(14,t,10,0,2*Math.PI)
+    g.fill()
+   }
+  }
+  g.restore()
+ }
+ g.restore()
+}
 function draw(img=bitmap,p=current,scale=1,c=window.document.querySelector("canvas")){
 const g=c.getContext("2d")
 if(!img)return
@@ -105,13 +130,13 @@ const feed=shape==='feed'
 const wide=shape==='566'||(shape==='instagram'&&img.width>img.height)
 const autoHeight=img.width>img.height?810:img.width===img.height?1080:1350
 const w=1080,h=feed?1080:wide?810:Number(shape)||autoHeight
-const dark=$('#tone').value==='#171817',classic=$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
+const dark=$('#tone').value==='#171817',stamp=$('#tone').value==='stamp',classic=stamp||$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
 const frameHeight=feed?1350:wide?566:h
 // Integer multiples of 16:9 at preview and export resolutions.
 if(shape==='607.5')scale=Math.round(scale*67.5)/67.5
 c.width=Math.round(w*scale);c.height=Math.round(frameHeight*scale)
 g.scale(scale,scale)
-g.fillStyle=$('#tone').value
+g.fillStyle=stamp?'#201c19':$('#tone').value
 g.fillRect(0,0,w,frameHeight)
 // Center the whole framed square, including all labels, inside the 4:5 file.
 // A centered 3:4 crop leaves 1012.5 units across, so fit within 1000.
@@ -125,38 +150,52 @@ if(wide){
  g.translate(40,175)
  g.scale(1000/1080,1000/1080)
 }
+if(stamp)stampBorder(g,w,h)
 let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
-let r=Math.min((classic?1040:1008)/img.width,(h-top-bot)/img.height),a=img.width*r,b=img.height*r,y=top+(h-top-bot-b)/2
+if(stamp){top=camera||lens?116:80;bot=spec||sim?116:80}
+let r=Math.min((stamp?908:classic?1040:1008)/img.width,(h-top-bot)/img.height),a=img.width*r,b=img.height*r,y=top+(h-top-bot-b)/2
 // Three black pixels at 1080px output width, independent of frame shape.
 const edge=3*scale/g.getTransform().a
 g.fillStyle='#000'
 g.fillRect((w-a)/2-edge,y-edge,a+2*edge,b+2*edge)
 g.imageSmoothingQuality='high';g.drawImage(img,(w-a)/2,y,a,b)
 const locationLabel=locationPolicy($('#gpsMode').value).showPlace&&p.place
-if(locationLabel||p.monthYear){
+// Stroke first so the cream lettering keeps its full weight.
+function photoLabel(lines,right,limit){
  g.save()
  g.beginPath();g.rect((w-a)/2,y,a,b);g.clip()
- g.textAlign='left';g.textBaseline='bottom';g.font='italic 20px Georgia'
- g.shadowColor='rgba(0,0,0,.95)';g.shadowBlur=3*scale;g.shadowOffsetY=scale
- g.fillStyle='rgba(255,255,255,.96)'
- const leftX=(w-a)/2+17,bottomY=y+b-13
- const maxLabelWidth=Math.max(1,(a-46)*(classic&&signature ? .52 : 1))
- if(locationLabel)g.fillText(locationLabel,leftX,bottomY-(p.monthYear?24:0),maxLabelWidth)
- if(p.monthYear){
-  g.font='italic 18px Georgia'
-  g.fillText(p.monthYear,leftX,bottomY,maxLabelWidth)
- }
+ g.textAlign=right?'right':'left';g.textBaseline='middle';g.letterSpacing='0px'
+ const maxWidth=Math.max(1,limit)
+ const x=right?(w+a)/2-21:(w-a)/2+21
+ const lastY=y+b-27
+ g.strokeStyle='#000';g.lineWidth=2;g.lineJoin='round'
+ g.fillStyle='#fff6df'
+ lines.forEach(([text,font],i)=>{
+  g.font=font
+  const baseline=lastY-(lines.length-1-i)*24
+  g.strokeText(text,x,baseline,maxWidth)
+  g.fillText(text,x,baseline,maxWidth)
+ })
  g.restore()
 }
+const details=[]
+if(locationLabel)details.push([locationLabel,'italic 20px Georgia'])
+if(p.monthYear)details.push([p.monthYear,'italic 18px Georgia'])
+if(details.length)photoLabel(details,false,signature?(a-76)*.52:a-42)
+if(signature){
+ const font='italic 24px "Bradley Hand", "Bradley Hand Bold", "Segoe Print", cursive'
+ photoLabel([[signature,font]],true,details.length?(a-76)*.48:Math.min(a-42,a*.65))
+}
 if(classic){
-let left=Math.min(100,(w-a)/2),right=w-left
+let left=stamp?112:Math.min(100,(w-a)/2),right=w-left
 function label(s,x,y,font,align,color,tracking=0){
 g.fillStyle=color;g.textBaseline='middle';g.textAlign=align;g.font=font;g.letterSpacing=tracking+'px';g.fillText(s,x,y,align==="center"?w-2*left:align==="right"?(w-2*left)*.55:(w-2*left)*.45-34)}
 let ink='#282925',olive=({'Classic Neg.':'#9b603e','Velvia':'#a63c53','ASTIA':'#a87579','PROVIA':'#385c87','ACROS':'#333333'})[sim]||'#51665e'
-label(camera,left,y-24,'bold 21px Helvetica Neue','left',ink,1.4)
-label(lens.replace(/^([A-Z]+)(\d)/,'$1 $2').replace(/(\d)-(\d)/g,'$1–$2').replace(/mmF/,'mm  F').replace(' OIS','  OIS'),right,y-24,'19px Helvetica Neue','right',ink,.4)
+if(stamp)olive=ink
+label(camera,left,stamp?80:y-24,'bold 21px Helvetica Neue','left',ink,1.4)
+label(lens.replace(/^([A-Z]+)(\d)/,'$1 $2').replace(/(\d)-(\d)/g,'$1–$2').replace(/mmF/,'mm  F').replace(' OIS','  OIS'),right,stamp?80:y-24,'19px Helvetica Neue','right',ink,.4)
 
-let base=y+b+26, span=right-left
+let base=stamp?h-80:y+b+26, span=right-left
 g.textAlign='left';g.textBaseline='middle'
 g.font='bold 16px Helvetica Neue';g.letterSpacing='1.5px'
 let filmName=sim.toUpperCase(), filmWidth=Math.min(g.measureText(filmName).width,span*.4)
@@ -168,15 +207,6 @@ g.fillText(filmName,right-filmWidth,base+1,filmWidth)
 if(spec){
 g.fillStyle=ink;g.font='500 21px Helvetica Neue';g.letterSpacing='.4px'
 g.fillText(spec.replace(' s ','s '),left,base,span-(sim?filmWidth+50:0))
-}
-if(signature){
-g.save()
-g.beginPath();g.rect((w-a)/2,y,a,b);g.clip()
-g.textAlign='right';g.textBaseline='bottom';g.font='italic 20px Georgia';g.letterSpacing='.25px'
-g.shadowColor='rgba(0,0,0,.95)';g.shadowBlur=3*scale;g.shadowOffsetY=scale
-g.fillStyle='rgba(255,255,255,.94)'
-g.fillText(signature,(w+a)/2-17,y+b-13,(locationLabel||p.monthYear)?Math.max(1,(a-46)*.48):a*.65)
-g.restore()
 }
 return
 }
@@ -217,7 +247,7 @@ function updateFitHelp(){
  help.hidden=!help.textContent
 }
 updateFitHelp()
-$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{updateFitHelp();$('#credit').hidden=$('#tone').selectedIndex!==0;draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
+$('#signature').oninput=$('#size').onchange=$('#tone').onchange=()=>{updateFitHelp();draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
 $('#placeName').oninput=()=>{if(current){current.place=$('#placeName').value.trim();draw()}}
 $('#gpsMode').onchange=()=>{gpsInfo();draw()}
 const out=document.createElement('canvas')
