@@ -334,7 +334,7 @@ try{for(let [i,p] of photos.entries()){
 info.textContent='Exporting '+(i+1)+' / '+photos.length
 let im
 try{await read(p);im=await createImageBitmap(p.file);let {blob}=await encode(im,p);data[(i+1)+'-'+nameFor(p)]=new Uint8Array(await blob.arrayBuffer())}catch{failed.push(p.file.name)}finally{im?.close()}}
-if(Object.keys(data).length)download(new Blob([fflate.zipSync(data,{level:0})],{type:'application/zip'}),'Frame Notes.zip')
+if(Object.keys(data).length)download(new Blob([fflate.zipSync(data,{level:0})],{type:'application/zip'}),'Photo Frame.zip')
 info.textContent=failed.length?'Skipped (unreadable or outside 1–5 MB) · '+failed.join(', '):photos.length+' JPEGs prepared'
 }catch{info.textContent='Export failed. Try a smaller batch.'}finally{draw();lock(false)}}
 
