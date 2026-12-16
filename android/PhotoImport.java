@@ -26,16 +26,19 @@ final class PhotoImport {
                 }
             }
             ImageDecoder.Source source = ImageDecoder.createSource(resolver,selected);
+            boolean[] reduced = {false};
             Bitmap bitmap = ImageDecoder.decodeBitmap(source,(decoder,info,src) -> {
                 decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
                 int width=info.getSize().getWidth(), height=info.getSize().getHeight();
                 double ratio=Math.min(1.0, Math.min(6000.0/Math.max(width,height),
                     Math.sqrt(12000000.0/((double)width*height))));
+                reduced[0] = ratio<1;
                 if (ratio<1) decoder.setTargetSize(Math.max(1,(int)(width*ratio)),
                     Math.max(1,(int)(height*ratio)));
             });
             try {
                 File image = PhotoProvider.newImage(context);
+                if (reduced[0]) image = new File(image.getParentFile(),"reduced-"+image.getName());
                 try (OutputStream stream = new FileOutputStream(image)) {
                     if (!bitmap.compress(Bitmap.CompressFormat.JPEG,98,stream))
                         throw new IOException("Could not convert image");

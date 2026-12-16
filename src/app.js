@@ -162,12 +162,29 @@ function stampBorder(g,w,h){
 function draw(img=bitmap,p=current,scale=1,c=window.document.querySelector("canvas")){
 const g=c.getContext("2d")
 if(!img)return
-const shape=frameShape(img)
+const shape=frameShape()
 const feed=shape==='feed'
-const wide=shape==='566'||(shape==='instagram'&&img.width>img.height)
+const wide=shape==='566'
 const autoHeight=img.width>img.height?810:img.width===img.height?1080:1350
-const w=1080,h=feed?1080:wide?810:Number(shape)||autoHeight
+const w=1080
+let h=feed?1080:wide?810:Number(shape)||autoHeight
 const dark=$('#tone').value==='#171817',stamp=$('#tone').value==='stamp',classic=stamp||$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
+let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
+if(stamp){top=camera||lens?116:80;bot=spec||sim?116:80}
+const original=shape==='0'
+const locationLabel=locationPolicy($('#gpsMode').value).showPlace&&p.place
+const extraRows=Number(Boolean(locationLabel))+Number(Boolean(p.monthYear))
+const extraHeight=original?24*Math.max(extraRows,signature?1:0):0
+const photoWidth=stamp?908:classic?1040:1008
+const unit=img.width/photoWidth
+const side=Math.ceil((w-photoWidth)*unit/2)
+const above=Math.ceil(top*unit)
+const fullW=img.width+2*side,fullH=img.height+above+Math.ceil((bot+extraHeight)*unit)
+if(original){
+ // Preview is a scaled view of the same integer layout. Export draws at 1:1.
+ h=w*fullH/fullW
+ scale=c===out?fullW/w:Math.min(1,1920/h)
+}
 const frameHeight=feed?1350:wide?566:h
 // Integer multiples of 16:9 at preview and export resolutions.
 if(shape==='607.5')scale=Math.round(scale*67.5)/67.5
@@ -188,23 +205,36 @@ if(wide){
  g.scale(1000/1080,1000/1080)
 }
 if(stamp)stampBorder(g,w,h)
-let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
-if(stamp){top=camera||lens?116:80;bot=spec||sim?116:80}
-let r=Math.min((stamp?908:classic?1040:1008)/img.width,(h-top-bot)/img.height),a=img.width*r,b=img.height*r,y=top+(h-top-bot-b)/2
+const r=original?w/fullW:Math.min(photoWidth/img.width,(h-top-bot)/img.height)
+const a=img.width*r,b=img.height*r,y=original?above*r:top+(h-top-bot-b)/2
 // Three black pixels at 1080px output width, independent of frame shape.
 const edge=3*scale/g.getTransform().a
 g.fillStyle='#000'
 g.fillRect((w-a)/2-edge,y-edge,a+2*edge,b+2*edge)
-g.imageSmoothingQuality='high';g.drawImage(img,(w-a)/2,y,a,b)
-const locationLabel=locationPolicy($('#gpsMode').value).showPlace&&p.place
+if(original&&c===out){
+ g.save()
+ g.setTransform(1,0,0,1,0,0)
+ g.drawImage(img,side,above)
+ g.restore()
+}else{
+ g.imageSmoothingQuality='high'
+ g.drawImage(img,(w-a)/2,y,a,b)
+}
+if(c===window.document.querySelector('canvas')){
+ const hint=$('#sizeHint')
+ if(!original)hint.textContent='Preview '+c.width+' × '+c.height+' px. JPEG targets 1–5 MB. Final dimensions shown after export.'
+ else if(reducedImport(p))hint.textContent='Original unavailable for this reduced import. Choose a full-size JPEG or a social preset.'
+ else hint.textContent='Photo '+img.width+' × '+img.height+' px · Output '+fullW+' × '+fullH+' px. Border added outside. File size varies.'
+}
 // Stroke first so the cream lettering keeps its full weight.
 function photoLabel(lines,right,limit){
  g.save()
- g.beginPath();g.rect((w-a)/2,y,a,b);g.clip()
+ if(!original){g.beginPath();g.rect((w-a)/2,y,a,b);g.clip()}
  g.textAlign=right?'right':'left';g.textBaseline='middle';g.letterSpacing='0px'
  const maxWidth=Math.max(1,limit)
  const x=right?(w+a)/2-21:(w-a)/2+21
- const lastY=y+b-27
+ const settingsEnd=classic?(spec||sim?36:12):spec&&sim?84:spec||sim?48:12
+ const lastY=original?y+b+settingsEnd+extraHeight-10:y+b-27
  g.strokeStyle='#000';g.lineWidth=2;g.lineJoin='round'
  g.fillStyle='#fff6df'
  lines.forEach(([text,font],i)=>{
@@ -254,14 +284,14 @@ line(lens,right,y-27,'28px','right',camera?a*.57:a,true)
 line(spec,w/2,y+b+27,'bold 32px','center',a)
 line(sim,w/2,y+b+(spec?63:27),'29px','center',a,true)
 }
-function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;filmMenu.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
+function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;syncSelectors(on);filmMenu.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
 async function show(firstLoad=false){
 lock(true);bitmap?.close();bitmap=null
 const skipped=[]
 try{
 do{
 current=photos[list.selectedIndex];updateMetadataNotice();info.textContent='Reading photo…'
-try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);showFilm(current);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
+try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);showFilm(current);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
 catch{
  bitmap?.close();bitmap=null;c.hidden=true
  skipped.push(current.file.name)
@@ -279,31 +309,51 @@ $('#files').onchange=e=>{load(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files)}
 list.onchange=()=>show()
 inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();if(i===6)current.customFilm=current.data[i];updateMetadataNotice(current);draw()})
-function frameShape(img){
+// Android marks its size-limited conversions in the supplied filename.
+function reducedImport(p){
+ return (window.FrameNotes||window.webkit?.messageHandlers?.photos) && /^reduced-[a-f0-9-]{36}[.]jpg$/.test(p.file?.name)
+}
+function frameShape(){
  const mode=$('#size').value
  if(mode==='custom')return $('#ratio').value
- // Match the iPhone Instagram fit for landscape camera photos near 3:2.
- if(mode==='instagram'&&typeof mobileShape==='function')return mobileShape(mode,img)
- return mode
+ if(mode==='instagram')return $('#instagramFit').value
+ return '0'
 }
-function updateFitHelp(){
+function syncSelectors(locked){
  const mode=$('#size').value
  $('#ratioBox').hidden=mode!=='custom'
- const help=$('#fitHelp')
- const messages={0:'Follows the photo’s orientation.',instagram:'Fits each photo for the Instagram feed.',1080:'Equal sides (1:1).',feed:'One 4:5 frame for every slide.',1920:'Vertical frame (9:16).'}
- help.textContent=messages[mode]||''
- help.hidden=!help.textContent
+ $('#ratio').disabled=locked||mode!=='custom'
+ $('#instagramBox').hidden=mode!=='instagram'
+ $('#instagramFit').disabled=locked||mode!=='instagram'
+}
+function updateFitHelp(){
+ syncSelectors(busy)
+ $('#sizeHint').textContent=''
+ const mode=$('#size').value
+ const messages={0:'Original photo size. Border and labels go outside.',instagram:'Fits the whole photo. Check the crop in Instagram before posting.',custom:'Fits the whole photo inside your selected ratio.'}
+ $('#fitHelp').textContent=messages[mode]
 }
 updateFitHelp()
-$('#signature').oninput=$('#size').onchange=$('#ratio').onchange=$('#tone').onchange=()=>{updateFitHelp();draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
+$('#signature').oninput=$('#size').onchange=$('#instagramFit').onchange=$('#ratio').onchange=$('#tone').onchange=()=>{updateFitHelp();draw();if(bitmap)info.textContent=current.file.name}
 $('#placeName').oninput=()=>{if(current){current.place=$('#placeName').value.trim();draw()}}
 $('#gpsMode').onchange=()=>{gpsInfo();draw()}
 const out=document.createElement('canvas')
 async function encode(img,p){
 let best=null
 try{
-const shape=frameShape(img)
-const landscape=shape==='566'||(shape==='instagram'&&img.width>img.height)
+const shape=frameShape()
+if(shape==='0'){
+ if(reducedImport(p))throw Error('This converted photo was reduced during import. Use a full-size JPEG or choose a social preset.')
+ const failure='Cannot export at original resolution on this device. Choose a smaller preset.'
+ draw(img,p,1,out)
+ if(!out.getContext('2d').getImageData(0,0,1,1).data[3])throw Error(failure)
+ const jpeg=await new Promise(resolve=>out.toBlob(resolve,'image/jpeg',.96))
+ if(!jpeg)throw Error(failure)
+ const blob=await exportLocation(jpeg,p.gps,$('#gpsMode').value)
+ if(blob.size>32000000 && (window.FrameNotes||window.webkit?.messageHandlers?.photos))throw Error(failure)
+ return {blob,w:out.width,h:out.height}
+}
+const landscape=shape==='566'
 const scales=landscape?[3,3.5,4,4.5]:shape==='1920'?[2,2.5,2.75]:[2,2.5,3]
 for(let scale of scales){
 draw(img,p,scale,out)
@@ -335,7 +385,7 @@ info.textContent='Exporting '+(i+1)+' / '+photos.length
 let im
 try{await read(p);im=await createImageBitmap(p.file);let {blob}=await encode(im,p);data[(i+1)+'-'+nameFor(p)]=new Uint8Array(await blob.arrayBuffer())}catch{failed.push(p.file.name)}finally{im?.close()}}
 if(Object.keys(data).length)download(new Blob([fflate.zipSync(data,{level:0})],{type:'application/zip'}),'Photo Frame.zip')
-info.textContent=failed.length?'Skipped (unreadable or outside 1–5 MB) · '+failed.join(', '):photos.length+' JPEGs prepared'
+info.textContent=failed.length?'Skipped (unreadable or export failed) · '+failed.join(', '):photos.length+' JPEGs prepared'
 }catch{info.textContent='Export failed. Try a smaller batch.'}finally{draw();lock(false)}}
 
 const share=$('#share'),hint=$('#hint'),initialHint=hint.textContent
@@ -349,7 +399,8 @@ document.addEventListener('input',resetShare,true)
 document.addEventListener('change',resetShare,true)
 window.addEventListener('drop',()=>{if(!busy)resetShare()},true)
 async function photoPayload(){
-const {blob}=await encode(bitmap,current)
+const {blob,w,h}=await encode(bitmap,current)
+info.textContent='Output '+w+' × '+h+' px'
 return {files:[new File([blob],nameFor(current),{type:'image/jpeg'})]}
 }
 share.onclick=async()=>{

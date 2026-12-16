@@ -7,12 +7,6 @@ section{padding:16px}canvas{max-height:43vh}#drop{height:32vh}
 #hint{font-size:14px;line-height:1.4}
 </style>
 <script>
-// Allow 1% variation around 3:2 for camera-specific image dimensions.
-function mobileShape(shape,img){
- if(shape!=='instagram'||img.width<=img.height)return shape
- return Math.abs(2*img.width-3*img.height)<=.03*img.height?'1080':'566'
-}
-
 (()=>{
 const ios=window.webkit?.messageHandlers?.photos
 const gallery=ios?'Photos':'Gallery'
@@ -99,7 +93,9 @@ async function run(action,batch=false){
    try{
     await read(item)
     image=item===current&&bitmap?bitmap:await createImageBitmap(item.file)
-    blob=(await encode(image,item)).blob
+    const result=await encode(image,item)
+    blob=result.blob
+    if(!batch)info.textContent='Output '+result.w+' × '+result.h+' px · '+(blob.size/1e6).toFixed(2)+' MB'
    }catch(error){
     if(!batch)throw error
     skipped.push(item.file.name)
@@ -108,7 +104,7 @@ async function run(action,batch=false){
    await send(blob,action)
    count++
   }
-  hint.textContent=action==='save'?count+' saved to '+gallery+'.'+(skipped.length?' Skipped (unreadable or outside 1–5 MB) · '+skipped.join(', '):''):'Share menu closed.'
+  hint.textContent=action==='save'?count+' saved to '+gallery+'.'+(skipped.length?' Skipped (unreadable or export failed) · '+skipped.join(', '):''):'Share menu closed.'
  }catch(e){hint.textContent=(batch?count+' saved. Stopped at '+items[index-1].file.name+'. ':'')+e.message}
  finally{lock(false)}
 }

@@ -10,11 +10,13 @@ Frame photographs with camera and lens details, exposure settings, focal length 
 4. Choose a frame shape and border. Classic Film includes an optional italic signature in the lower right of the image. Leave the signature blank to hide it.
 5. Save a JPEG, export all as a ZIP, or share the selected JPEG through AirDrop to your iPhone.
 
-Exports fit the whole photo and target 1–5 MB per JPEG by adjusting resolution and quality. Photos outside that range may be skipped. The app reports skipped files. Originals stay unchanged.
+Auto keeps the imported pixel dimensions, adding the frame and metadata outside. JPEG compression can change colours and file size. The installed apps accept up to 32 MB per output, subject to device canvas and memory limits. Android conversions marked as reduced require a full-size JPEG or a social preset.
+
+Social presets fit the whole photo and target 1–5 MB per JPEG by adjusting resolution and quality. Photos outside that range may be skipped. The app reports skipped files. Originals stay unchanged.
 
 ## Photo details and privacy
 
-The default **Auto** frame follows each photo's orientation. Every photo has a black hairline around it. The lower left shows an editable nearby place and the capture month and year when available. Missing details are omitted. The signature is optional and starts blank.
+The default **Auto** frame grows around the source image. Every photo has a black hairline around it. The lower left shows an editable nearby place and the capture month and year when available. Missing details are omitted. The signature is optional and starts blank.
 
 **By default, the frame can show the editable place name, but the JPEG does not include exact GPS coordinates.** If you need exact coordinates, choose one of the two **keep exact GPS** options. Anyone who receives that file can read the coordinates. **Hide place and omit GPS** removes both. This applies to the entire batch and does not change originals. Some phone pickers may omit location data before the editor receives the image.
 
@@ -22,11 +24,11 @@ Location suggestions use the nearest listed place within 25 km. Check the label 
 
 ## Instagram framing
 
-**Instagram** fits portraits to 4:5 and square photos to 1:1. On iOS and Android, landscape photos within 1% of 3:2 also get a square frame. Other landscapes use 1.91:1. The web editor uses 1.91:1 for all Instagram landscapes. Select **Custom** to pick a fixed ratio.
+**Instagram** fits the entire photo inside Portrait (4:5), Landscape (16:9) or Square (1:1). Landscape is provisional pending a physical iPhone posting check. **Custom → Landscape** offers 3:2, 4:3 and 16:9.
 
-**Carousel** places the complete frame in the middle of a 4:5 JPEG. A centered square or 3:4 crop removes only background. Use this before AirDrop or saving to Photos. For a carousel, export all photos with this same setting. Zooming or moving the crop in Instagram may still cut off details.
+**Custom → Portrait** offers 4:5, 3:4 and 9:16. Square (1:1) is listed separately.
 
-For Instagram on the web, choose **Auto** in Photo Frame and **Original** in the upload dialog. Auto retains the previous orientation-based frame shapes (4:3 landscape, 4:5 portrait, 1:1 square). All options resize for the 1–5 MB export range.
+Instagram may apply its own crop after export. Check the post preview before publishing. Custom ratios only affect Custom mode.
 
 ## Development
 

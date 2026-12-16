@@ -27,7 +27,7 @@ public final class PhotoProvider extends ContentProvider {
     }
     private File file(Uri uri) {
         String name = uri.getLastPathSegment();
-        if(name==null || !name.matches("[0-9a-f-]{36}[.]jpg")) throw new IllegalArgumentException();
+        if(name==null || !name.matches("(?:reduced-)?[0-9a-f-]{36}[.]jpg")) throw new IllegalArgumentException();
         return new File(new File(getContext().getCacheDir(),"shared"),name);
     }
     public boolean onCreate(){return true;}
