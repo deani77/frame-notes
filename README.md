@@ -10,7 +10,7 @@ Frame photographs with camera and lens details, exposure settings, focal length 
 4. Choose a frame shape and border. Classic Film includes an optional italic signature in the lower right of the image. Leave the signature blank to hide it.
 5. Save a JPEG, export all as a ZIP, or share the selected JPEG through AirDrop to your iPhone.
 
-Exports fit the whole photo and target 1–5 MB per JPEG by adjusting resolution and quality. Photos outside that range may be skipped. The app reports skipped files. Originals stay unchanged.
+Auto keeps the imported width and height, adds the border outside the photo and overlays place and date inside the lower left. Camera settings stay in the border. Mobile Auto JPEGs can be up to 32 MB. Other presets fit the whole photo and target 1–5 MB per JPEG by adjusting resolution and quality. Photos outside that range may be skipped. The app reports skipped files. Originals stay unchanged.
 
 ## Photo details and privacy
 
@@ -26,7 +26,7 @@ Location suggestions use the nearest listed place within 25 km. Check the label 
 
 **Carousel** places the complete frame in the middle of a 4:5 JPEG. A centered square or 3:4 crop removes only background. Use this before AirDrop or saving to Photos. For a carousel, export all photos with this same setting. Zooming or moving the crop in Instagram may still cut off details.
 
-For Instagram on the web, choose **Auto** in Photo Frame and **Original** in the upload dialog. Auto retains the previous orientation-based frame shapes (4:3 landscape, 4:5 portrait, 1:1 square). All options resize for the 1–5 MB export range.
+For Instagram on the web, choose **Auto** in Photo Frame and **Original** in the upload dialog.
 
 ## Development
 

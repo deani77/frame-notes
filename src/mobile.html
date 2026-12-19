@@ -108,7 +108,7 @@ async function run(action,batch=false){
    await send(blob,action)
    count++
   }
-  hint.textContent=action==='save'?count+' saved to '+gallery+'.'+(skipped.length?' Skipped (unreadable or outside 1–5 MB) · '+skipped.join(', '):''):'Share menu closed.'
+  hint.textContent=action==='save'?count+' saved to '+gallery+'.'+(skipped.length?' Skipped (unable to read or export) · '+skipped.join(', '):''):'Share menu closed.'
  }catch(e){hint.textContent=(batch?count+' saved. Stopped at '+items[index-1].file.name+'. ':'')+e.message}
  finally{lock(false)}
 }

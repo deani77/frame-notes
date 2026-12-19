@@ -158,8 +158,8 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
             showPhotoPicker()
             return
         }
-        guard let encoded = body["data"], encoded.count <= 6_666_668,
-              let data = Data(base64Encoded: encoded), (1_000_000...5_000_000).contains(data.count), data.starts(with: [255,216,255])
+        guard let encoded = body["data"], encoded.count <= 42_666_668,
+              let data = Data(base64Encoded: encoded), (3...32_000_000).contains(data.count), data.starts(with: [255,216,255])
         else { finish("Invalid JPEG."); return }
         if body["action"] == "share" {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
