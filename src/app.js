@@ -166,8 +166,22 @@ const shape=frameShape(img)
 const feed=shape==='feed'
 const wide=shape==='566'||(shape==='instagram'&&img.width>img.height)
 const autoHeight=img.width>img.height?810:img.width===img.height?1080:1350
-const w=1080,h=feed?1080:wide?810:Number(shape)||autoHeight
+const w=1080
+let h=feed?1080:wide?810:Number(shape)||autoHeight
 const dark=$('#tone').value==='#171817',stamp=$('#tone').value==='stamp',classic=stamp||$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
+let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
+if(stamp){top=camera||lens?116:80;bot=spec||sim?116:80}
+const original=shape==='0'
+const photoWidth=stamp?908:classic?1040:1008
+const unit=img.width/photoWidth
+const side=Math.ceil((w-photoWidth)*unit/2)
+const above=Math.ceil(top*unit)
+const fullW=img.width+2*side,fullH=img.height+above+Math.ceil(bot*unit)
+if(original){
+ // Preview is a scaled view of the same integer layout. Export draws at 1:1.
+ h=w*fullH/fullW
+ scale=c===out?fullW/w:Math.min(1,1920/h)
+}
 const frameHeight=feed?1350:wide?566:h
 // Integer multiples of 16:9 at preview and export resolutions.
 if(shape==='607.5')scale=Math.round(scale*67.5)/67.5
@@ -188,14 +202,21 @@ if(wide){
  g.scale(1000/1080,1000/1080)
 }
 if(stamp)stampBorder(g,w,h)
-let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
-if(stamp){top=camera||lens?116:80;bot=spec||sim?116:80}
-let r=Math.min((stamp?908:classic?1040:1008)/img.width,(h-top-bot)/img.height),a=img.width*r,b=img.height*r,y=top+(h-top-bot-b)/2
+const r=original?w/fullW:Math.min(photoWidth/img.width,(h-top-bot)/img.height)
+const a=img.width*r,b=img.height*r,y=original?above*r:top+(h-top-bot-b)/2
 // Three black pixels at 1080px output width, independent of frame shape.
 const edge=3*scale/g.getTransform().a
 g.fillStyle='#000'
 g.fillRect((w-a)/2-edge,y-edge,a+2*edge,b+2*edge)
-g.imageSmoothingQuality='high';g.drawImage(img,(w-a)/2,y,a,b)
+if(original&&c===out){
+ g.save()
+ g.setTransform(1,0,0,1,0,0)
+ g.drawImage(img,side,above)
+ g.restore()
+}else{
+ g.imageSmoothingQuality='high'
+ g.drawImage(img,(w-a)/2,y,a,b)
+}
 const locationLabel=locationPolicy($('#gpsMode').value).showPlace&&p.place
 // Stroke first so the cream lettering keeps its full weight.
 function photoLabel(lines,right,limit){
@@ -261,7 +282,7 @@ const skipped=[]
 try{
 do{
 current=photos[list.selectedIndex];updateMetadataNotice();info.textContent='Reading photo…'
-try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);showFilm(current);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
+try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);showFilm(current);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
 catch{
  bitmap?.close();bitmap=null;c.hidden=true
  skipped.push(current.file.name)
@@ -290,12 +311,12 @@ function updateFitHelp(){
  const mode=$('#size').value
  $('#ratioBox').hidden=mode!=='custom'
  const help=$('#fitHelp')
- const messages={0:'Follows the photo’s orientation.',instagram:'Fits each photo for the Instagram feed.',1080:'Equal sides (1:1).',feed:'One 4:5 frame for every slide.',1920:'Vertical frame (9:16).'}
+ const messages={0:'Keeps imported dimensions and adds the border outside. JPEG size varies.',instagram:'Fits each photo for the Instagram feed.',1080:'Equal sides (1:1).',feed:'One 4:5 frame for every slide.',1920:'Vertical frame (9:16).'}
  help.textContent=messages[mode]||''
  help.hidden=!help.textContent
 }
 updateFitHelp()
-$('#signature').oninput=$('#size').onchange=$('#ratio').onchange=$('#tone').onchange=()=>{updateFitHelp();draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview · 1–5 MB target'}
+$('#signature').oninput=$('#size').onchange=$('#ratio').onchange=$('#tone').onchange=()=>{updateFitHelp();draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview'}
 $('#placeName').oninput=()=>{if(current){current.place=$('#placeName').value.trim();draw()}}
 $('#gpsMode').onchange=()=>{gpsInfo();draw()}
 const out=document.createElement('canvas')
@@ -303,6 +324,16 @@ async function encode(img,p){
 let best=null
 try{
 const shape=frameShape(img)
+if(shape==='0'){
+ const failure='Cannot export at original resolution on this device. Choose a smaller preset.'
+ draw(img,p,1,out)
+ if(!out.getContext('2d').getImageData(0,0,1,1).data[3])throw Error(failure)
+ const jpeg=await new Promise(resolve=>out.toBlob(resolve,'image/jpeg',.96))
+ if(!jpeg)throw Error(failure)
+ const blob=await exportLocation(jpeg,p.gps,$('#gpsMode').value)
+ if(blob.size>32000000 && (window.FrameNotes||window.webkit?.messageHandlers?.photos))throw Error(failure)
+ return {blob,w:out.width,h:out.height}
+}
 const landscape=shape==='566'||(shape==='instagram'&&img.width>img.height)
 const scales=landscape?[3,3.5,4,4.5]:shape==='1920'?[2,2.5,2.75]:[2,2.5,3]
 for(let scale of scales){
@@ -335,7 +366,7 @@ info.textContent='Exporting '+(i+1)+' / '+photos.length
 let im
 try{await read(p);im=await createImageBitmap(p.file);let {blob}=await encode(im,p);data[(i+1)+'-'+nameFor(p)]=new Uint8Array(await blob.arrayBuffer())}catch{failed.push(p.file.name)}finally{im?.close()}}
 if(Object.keys(data).length)download(new Blob([fflate.zipSync(data,{level:0})],{type:'application/zip'}),'Photo Frame.zip')
-info.textContent=failed.length?'Skipped (unreadable or outside 1–5 MB) · '+failed.join(', '):photos.length+' JPEGs prepared'
+info.textContent=failed.length?'Skipped (unable to read or export) · '+failed.join(', '):photos.length+' JPEGs prepared'
 }catch{info.textContent='Export failed. Try a smaller batch.'}finally{draw();lock(false)}}
 
 const share=$('#share'),hint=$('#hint'),initialHint=hint.textContent
