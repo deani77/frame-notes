@@ -292,18 +292,18 @@ function photoLabel(lines,right,limit){
  g.fillStyle='#fff6df'
  lines.forEach(([text,font],i)=>{
   g.font=font
-  const baseline=lastY-(lines.length-1-i)*24
+  const baseline=lastY-(lines.length-1-i)*28
   g.strokeText(text,x,baseline,maxWidth)
   g.fillText(text,x,baseline,maxWidth)
  })
  g.restore()
 }
 const details=[]
-if(locationLabel)details.push([locationLabel,'italic 20px Georgia'])
-if(p.monthYear)details.push([p.monthYear,'italic 18px Georgia'])
+if(locationLabel)details.push([locationLabel,'normal 26px Tahoma, Arial, sans-serif'])
+if(p.monthYear)details.push([p.monthYear,'normal 24px Tahoma, Arial, sans-serif'])
 if(details.length)photoLabel(details,false,signature?(a-76)*.52:a-42)
 if(signature){
- const font='italic 24px "Bradley Hand", "Bradley Hand Bold", "Segoe Print", cursive'
+ const font='italic 24px Tahoma, Arial, sans-serif'
  photoLabel([[signature,font]],true,details.length?(a-76)*.48:Math.min(a-42,a*.65))
 }
 // Anchor metadata to the fitted photo, including when the frame is wider.
