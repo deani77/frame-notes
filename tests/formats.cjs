@@ -31,3 +31,33 @@ async function test(){
   assert.equal(env.busy,false)
 }
 test().catch(error=>{console.error(error);process.exitCode=1})
+
+// Mock metadata, never allocate an oversized bitmap. Exercise the picker/drop
+// gate and verify rejected entries cannot reach the editor or batch export.
+async function testImports(){
+  const app=fs.readFileSync('src/app.js','utf8')
+  const gate=app.slice(app.indexOf('const importCount='),app.indexOf("$('#add').onclick="))
+  const ctx={busy:false,info:{},list:{replaceChildren(){}},all:{},Option:class {},
+    lock(on){ctx.busy=on},show(){ctx.info.textContent='Preview'}}
+  vm.runInNewContext(gate,ctx)
+  const {fitsPhoto,load}=ctx
+  assert.ok(fitsPhoto(6240,4160) && fitsPhoto(4160,6240))
+  assert.ok(fitsPhoto(8000,4000) && fitsPhoto(8192,100))
+  assert.ok(!fitsPhoto(8000,4001) && !fitsPhoto(100,8193) && !fitsPhoto(0,100))
+  const checked=[]
+  ctx.photoDimensions=async file=>{checked.push(file.name); return file.dimensions}
+  const camera={name:'camera.jpg',size:32000000,dimensions:[6240,4160]}
+  await load(Array(5).fill(camera))
+  assert.match(ctx.info.textContent,/4 photos/)
+  assert.equal(checked.length,0)
+  await load([{name:'too-big',size:32000001},camera,
+    {name:'too-wide',size:500,dimensions:[8193,100]},{...camera,name:'last'}])
+  assert.deepEqual(checked,['camera.jpg','too-wide','last'])
+  assert.deepEqual(Array.from(ctx.photos,p=>p.file.name),['camera.jpg','last'])
+  assert.match(ctx.info.textContent,/too-big.*32 MB.*too-wide.*32 megapixels/)
+  const previous=ctx.photos
+  await load([{name:'over',size:32000001}])
+  assert.equal(ctx.photos,previous)
+  assert.equal(ctx.busy,false)
+}
+testImports().catch(error=>{console.error(error);process.exitCode=1})
