@@ -237,11 +237,11 @@ function photoLabel(lines,right,limit){
  g.restore()
 }
 const details=[]
-if(locationLabel)details.push([locationLabel,'normal 26px Tahoma, Arial, sans-serif'])
-if(p.monthYear)details.push([p.monthYear,'normal 24px Tahoma, Arial, sans-serif'])
+if(locationLabel)details.push([locationLabel,'normal 26px "Frame Open Sans", Arial, sans-serif'])
+if(p.monthYear)details.push([p.monthYear,'normal 24px "Frame Open Sans", Arial, sans-serif'])
 if(details.length)photoLabel(details,false,signature?(a-76)*.52:a-42)
 if(signature){
- const font='italic 24px Tahoma, Arial, sans-serif'
+ const font='italic 24px "Frame Inter", Arial, sans-serif'
  photoLabel([[signature,font]],true,details.length?(a-76)*.48:Math.min(a-42,a*.65))
 }
 // Anchor metadata to the fitted photo, including when the frame is wider.
@@ -276,13 +276,17 @@ line(spec,w/2,y+b+27,'bold 32px','center',a)
 line(sim,w/2,y+b+(spec?63:27),'29px','center',a,true)
 }
 function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;filmMenu.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
+async function loadOverlayFonts(){
+ const fonts=await Promise.all([document.fonts.load('26px "Frame Open Sans"'),document.fonts.load('italic 24px "Frame Inter"')])
+ if(fonts.some(f=>!f.length||f.some(face=>face.status!=='loaded')))throw Error('Overlay fonts failed to load')
+}
 async function show(firstLoad=false){
 lock(true);bitmap?.close();bitmap=null
 const skipped=[]
 try{
 do{
 current=photos[list.selectedIndex];updateMetadataNotice();info.textContent='Reading photo…'
-try{await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);showFilm(current);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
+try{await loadOverlayFonts();await read(current);gpsInfo();bitmap=await createImageBitmap(current.file);inputs.forEach((e,i)=>e.value=current.data[i]);showFilm(current);updateMetadataNotice(current);draw();c.hidden=false;$('#drop').hidden=true;info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview'+(skipped.length?' · Cannot open '+skipped.join(', '):'');return}
 catch{
  bitmap?.close();bitmap=null;c.hidden=true
  skipped.push(current.file.name)
@@ -323,6 +327,7 @@ const out=document.createElement('canvas')
 async function encode(img,p){
 let best=null
 try{
+await loadOverlayFonts()
 const shape=frameShape(img)
 if(shape==='0'){
  const failure='Cannot export at original resolution on this device. Choose a smaller preset.'
