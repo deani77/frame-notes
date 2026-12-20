@@ -42,7 +42,7 @@ Run `node tests/location.cjs` with Node 20 or later to check the lookup and JPEG
 
 ## Mobile apps
 
-The web, iOS and Android editors show Photo Frame 1.4 (10). The web file keeps its original name for existing bookmarks. Batch exports use Photo Frame.zip.
+The standalone editor shows Photo Frame · Web 1.4 (14). Download the updated Frame-Notes.html and reopen it to refresh an offline copy. Mobile builds keep their own version numbers. The web file keeps its original name for existing bookmarks. Batch exports use Photo Frame.zip.
 
 Pinch and drag directly on the photo, then use **Fit photo** to reset. Tap the fitted photo or select **Zoom preview** for full screen. Zoom affects the preview only.
 
