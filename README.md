@@ -7,7 +7,7 @@ Frame photographs with camera and lens details, exposure settings, focal length 
 1. Download the repository with **Code → Download ZIP** and unzip it.
 2. Open **Frame-Notes.html** in Safari. No server or installation is required.
 3. Add original JPEGs for the best metadata support. The browser can also open PNG, WebP, GIF, BMP and other formats supported by its image decoder. Check the editable details, especially for photos with missing maker notes.
-4. Choose a frame shape and border. The preview and saved JPEG use upright Tahoma for the place and date and slanted Tahoma for the optional lower-right signature. The browser uses Arial or another sans-serif font if Tahoma is unavailable. Leave the signature blank to hide it.
+4. Choose a frame shape and border. The preview and saved JPEG use bundled Open Sans Regular for the place and date and Inter Italic for the optional lower-right signature. Both fonts work offline. Leave the signature blank to hide it.
 5. Save a JPEG, export all as a ZIP, or share the selected JPEG through AirDrop to your iPhone.
 
 Auto keeps the imported width and height, adds the border outside the photo and overlays place and date inside the lower left. Camera settings stay in the border. Mobile Auto JPEGs can be up to 32 MB. Other presets fit the whole photo and target 1–5 MB per JPEG by adjusting resolution and quality. Photos outside that range may be skipped. The app reports skipped files. Originals stay unchanged.
@@ -32,7 +32,7 @@ For Instagram on the web, choose **Auto** in Photo Frame and **Original** in the
 
 Edit the HTML and styles in `src/page.html` or the rendering and export logic in `src/app.js`. Run `sh build.sh` from the repository root and commit the regenerated **Frame-Notes.html** with any changes.
 
-The build bundles exifr 7.1.3 for metadata and fflate 0.8.2 for ZIP exports. Their MIT licenses are in `vendor/` and included in the standalone file.
+The build bundles exifr 7.1.3 for metadata and fflate 0.8.2 for ZIP exports. The bundled Open Sans and Inter fonts use the SIL Open Font License. Both font licenses and the libraries’ MIT licenses are in `vendor/` and included in the standalone file.
 
 ### Offline location data
 

@@ -59,9 +59,9 @@ function render(img,exporting) {
     locationPolicy:()=>({showPlace:true})
   })
   draw(img,{data:['Camera','Lens','ISO 200','','','',''],place:'Lake',monthYear:'March 2025'},1,canvas)
-  assert.equal(fonts.Lake,'normal 26px Tahoma, Arial, sans-serif')
-  assert.equal(fonts['March 2025'],'normal 24px Tahoma, Arial, sans-serif')
-  assert.equal(fonts.Test,'italic 24px Tahoma, Arial, sans-serif')
+  assert.equal(fonts.Lake,'normal 26px "Frame Open Sans", Arial, sans-serif')
+  assert.equal(fonts['March 2025'],'normal 24px "Frame Open Sans", Arial, sans-serif')
+  assert.equal(fonts.Test,'italic 24px "Frame Inter", Arial, sans-serif')
   assert.ok(Math.abs(labels['March 2025'][1]-labels.Lake[1]-28*scale)<1e-6)
   const [x,y,w,h]=photo
   assert.ok(x>0 && y>0 && x+w<canvas.width && y+h<canvas.height)

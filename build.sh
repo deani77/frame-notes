@@ -9,6 +9,8 @@ cd "$(dirname "$0")"
   cat vendor/cities.js src/towns.js src/app.js
   echo '</script><!--'
   cat vendor/exifr.LICENSE vendor/fflate.LICENSE
+  echo
+  cat vendor/OpenSans.LICENSE vendor/Inter.LICENSE
   echo '-->'
   cat src/preview.html
 } > Frame-Notes.html
