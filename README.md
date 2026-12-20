@@ -7,7 +7,7 @@ Frame photographs with camera and lens details, exposure settings, focal length 
 1. Download the repository with **Code → Download ZIP** and unzip it.
 2. Open **Frame-Notes.html** in Safari. No server or installation is required.
 3. Add original JPEGs for the best metadata support. The browser can also open PNG, WebP, GIF, BMP and other formats supported by its image decoder. Check the editable details, especially for photos with missing maker notes.
-4. Choose a frame shape and border. Classic Film includes an optional italic signature in the lower right of the image. Leave the signature blank to hide it.
+4. Choose a frame shape and border. The preview and saved JPEG use upright Tahoma for the place and date and slanted Tahoma for the optional lower-right signature. The browser uses Arial or another sans-serif font if Tahoma is unavailable. Leave the signature blank to hide it.
 5. Save a JPEG, export all as a ZIP, or share the selected JPEG through AirDrop to your iPhone.
 
 Auto keeps the imported width and height, adds the border outside the photo and overlays place and date inside the lower left. Camera settings stay in the border. Mobile Auto JPEGs can be up to 32 MB. Other presets fit the whole photo and target 1–5 MB per JPEG by adjusting resolution and quality. Photos outside that range may be skipped. The app reports skipped files. Originals stay unchanged.
@@ -42,7 +42,7 @@ Run `node tests/location.cjs` with Node 20 or later to check the lookup and JPEG
 
 ## Mobile apps
 
-The web, iOS and Android editors show Photo Frame 1.4 (10). The web file keeps its original name for existing bookmarks. Batch exports use Photo Frame.zip.
+The standalone editor shows Photo Frame · Web 1.4 (14). Download the updated Frame-Notes.html and reopen it to refresh an offline copy. Mobile builds keep their own version numbers. The web file keeps its original name for existing bookmarks. Batch exports use Photo Frame.zip.
 
 Pinch and drag directly on the photo, then use **Fit photo** to reset. Tap the fitted photo or select **Zoom preview** for full screen. Zoom affects the preview only.
 

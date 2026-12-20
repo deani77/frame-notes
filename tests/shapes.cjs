@@ -27,7 +27,11 @@ for(const ratio of ['566','607.5','720','810','1350','1440']){
 
 // Auto adds a border around the whole imported image. Compare label anchors
 // in preview and export coordinates, including a non-integral preview scale.
-const drawSource = app.slice(app.indexOf('function draw('),app.indexOf('function lock('))
+// Exercise the renderer shipped in the offline web editor.
+const web = require('node:fs').readFileSync('Frame-Notes.html','utf8')
+const renderer = source => source.slice(source.indexOf('function draw('),source.indexOf('function lock('))
+const drawSource = renderer(web)
+assert.ok(drawSource === renderer(app), 'Rebuild Frame-Notes.html with sh build.sh')
 const controls = {
   '#tone': {value:'#f7f3ea',selectedIndex:0},
   '#signature': {value:'Test'},
@@ -35,7 +39,7 @@ const controls = {
 }
 function render(img,exporting) {
   let scale=1, photo
-  const labels={}
+  const labels={}, fonts={}
   const g={
     scale(s){scale=s},getTransform(){return {a:scale}},
     save(){},restore(){},setTransform(){},fillRect(){},beginPath(){},rect(){},clip(){},strokeText(){},
@@ -44,7 +48,10 @@ function render(img,exporting) {
       if(exporting) assert.equal(arguments.length,3)
       photo=exporting?[x,y,image.width,image.height]:[x,y,w,h]
     },
-    fillText(text,x,y){labels[text]=[x*scale,y*scale]}
+    fillText(text,x,y){
+      labels[text]=[x*scale,y*scale]
+      fonts[text]=this.font
+    }
   }
   const canvas={getContext:()=>g}
   const draw=require('node:vm').runInNewContext(drawSource+';draw',{
@@ -52,6 +59,10 @@ function render(img,exporting) {
     locationPolicy:()=>({showPlace:true})
   })
   draw(img,{data:['Camera','Lens','ISO 200','','','',''],place:'Lake',monthYear:'March 2025'},1,canvas)
+  assert.equal(fonts.Lake,'normal 26px Tahoma, Arial, sans-serif')
+  assert.equal(fonts['March 2025'],'normal 24px Tahoma, Arial, sans-serif')
+  assert.equal(fonts.Test,'italic 24px Tahoma, Arial, sans-serif')
+  assert.ok(Math.abs(labels['March 2025'][1]-labels.Lake[1]-28*scale)<1e-6)
   const [x,y,w,h]=photo
   assert.ok(x>0 && y>0 && x+w<canvas.width && y+h<canvas.height)
   for(const key of ['Lake','March 2025']){
