@@ -56,13 +56,14 @@ if(ios){
   for(let i=0;i<decoded.length;i++)bytes[i]=decoded.charCodeAt(i)
   selected.push(new File([bytes],name,{type:mime}))
  }
- window.finishPhotos=()=>{
+ window.finishPhotos=limited=>{
   const batch=selected, skipped=total-batch.length
   selected=[]
   lock(false)
-  hint.textContent=skipped?skipped+' unavailable or unsupported. Try a downloaded JPEG.':help
+  hint.textContent=limited?skipped+' skipped. '+sizeWarning+' '+pixelWarning:
+   skipped?skipped+' unavailable or unsupported. Try a downloaded JPEG.':help
   if(batch.length)load(batch)
-  else info.textContent='Unable to import. Check the file format or download the original first.'
+  else info.textContent=limited?hint.textContent:'Unable to import. Check the file format or download the original first.'
  }
 
 }

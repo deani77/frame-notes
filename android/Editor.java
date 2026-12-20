@@ -61,6 +61,11 @@ public final class Editor extends Activity {
         if (result == RESULT_OK && data != null) {
             ClipData clip = data.getClipData();
             if (clip != null) {
+                if (clip.getItemCount()>PhotoImport.MAX_FILES) {
+                    android.widget.Toast.makeText(this,"Choose up to 4 photos at a time.",android.widget.Toast.LENGTH_LONG).show();
+                    deliver(files);
+                    return;
+                }
                 for(int i=0;i<clip.getItemCount();i++) files.add(clip.getItemAt(i).getUri());
             } else files.add(data.getData());
         }
@@ -110,9 +115,14 @@ public final class Editor extends Activity {
             for(Uri file:files) {
                 if(isDestroyed()) return;
                 Uri selected = original ? originalIfReadable(file) : file;
-                originals.add(PhotoImport.prepare(this,selected));
+                Uri prepared=PhotoImport.prepare(this,selected);
+                if(prepared!=null) originals.add(prepared);
             }
-            runOnUiThread(() -> deliver(originals));
+            runOnUiThread(() -> {
+                if(originals.size()<files.size())
+                    android.widget.Toast.makeText(this,"Skipped unreadable or oversized photos. Maximum 32 MB, 32 megapixels and 8192 pixels per side.",android.widget.Toast.LENGTH_LONG).show();
+                deliver(originals);
+            });
         });
     }
 

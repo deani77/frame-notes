@@ -298,7 +298,70 @@ $('#drop').hidden=false
 info.textContent='Cannot open '+skipped.join(', ')+'. Try a JPEG or PNG copy.'
 }finally{lock(false)}
 }
-function load(files){if(busy||!files.length)return;photos=Array.from(files,file=>({file}));list.replaceChildren(...photos.map((p,i)=>new Option((i+1)+' / '+photos.length+'   '+p.file.name,i)));list.hidden=all.hidden=photos.length<2;show(true)}
+// Check the File before EXIF reads or bitmap allocation. JPEG dimensions come
+// from the frame header, not EXIF (which can describe a different image).
+const importCount=4, importBytes=32000000
+const sizeWarning='Maximum 32 MB per photo.'
+const pixelWarning='Maximum 32 megapixels and 8192 pixels per side.'
+function fitsPhoto(w,h){
+ return w>0 && h>0 && w<=8192 && h<=8192 && w*h<=32000000
+}
+async function photoDimensions(file){
+ const bytes=new DataView(await file.slice(0,1048576).arrayBuffer())
+ const u8=i=>bytes.getUint8(i), u16=i=>bytes.getUint16(i)
+ if(u16(0)===0xffd8){
+  // Walk length-prefixed segments within a bounded prefix, stopping before scans.
+  let i=2
+  while(i<bytes.byteLength && u8(i++)===255){
+   while(u8(i)===255)i++
+   const marker=u8(i++)
+   if(marker===0xda || marker===0xd9)break
+   const length=u16(i)
+   if(length<2)break
+   if(marker>=0xc0 && marker<=0xcf && ![0xc4,0xc8,0xcc].includes(marker))
+    return [u16(i+5),u16(i+3)]
+   i+=length
+  }
+  throw Error('Missing JPEG dimensions')
+ }
+ if(bytes.getUint32(0)===0x89504e47)return [bytes.getUint32(16),bytes.getUint32(20)]
+ if(bytes.getUint32(0)===0x47494638)return [bytes.getUint16(6,true),bytes.getUint16(8,true)]
+ // For other browser formats use intrinsic dimensions. The browser may
+ // decode internally before reporting these, so enforce file size first.
+ const image=new Image(), url=URL.createObjectURL(file)
+ try{
+  return await new Promise((resolve,reject)=>{
+   image.onload=()=>resolve([image.naturalWidth,image.naturalHeight])
+   image.onerror=reject
+   image.src=url
+  })
+ }finally{image.removeAttribute('src');URL.revokeObjectURL(url)}
+}
+async function load(files){
+ if(busy||!files.length)return
+ if(files.length>importCount){info.textContent='Choose up to 4 photos at a time.';return}
+ // FileList may be cleared by the picker or drop event after the first await.
+ const batch=Array.from(files), accepted=[], skipped=[]
+ lock(true)
+ try{
+  for(const file of batch){
+   let reason=''
+   if(file.size>importBytes)reason=sizeWarning
+   else try{
+    if(!fitsPhoto(...await photoDimensions(file)))reason=pixelWarning
+   }catch{reason='Cannot read dimensions. Try a JPEG or PNG copy.'}
+   if(reason)skipped.push(file.name+' — '+reason)
+   else accepted.push({file})
+  }
+ }finally{lock(false)}
+ if(accepted.length){
+  photos=accepted
+  list.replaceChildren(...photos.map((p,i)=>new Option((i+1)+' / '+photos.length+'   '+p.file.name,i)))
+  list.hidden=all.hidden=photos.length<2
+  await show(true)
+ }
+ if(skipped.length)info.textContent=(accepted.length?info.textContent+' · ':'')+'Skipped '+skipped.join(' ')
+}
 $('#add').onclick=$('#drop').onclick=()=>$('#files').click()
 $('#files').onchange=e=>{load(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files)}

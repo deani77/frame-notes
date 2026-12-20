@@ -60,7 +60,7 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
         guard presentedViewController == nil else { importFailed(""); return }
         var configuration = PHPickerConfiguration(photoLibrary: .shared())
         configuration.filter = .images
-        configuration.selectionLimit = 0
+        configuration.selectionLimit = PhotoLimit.count
         configuration.selection = .ordered
         configuration.preferredAssetRepresentationMode = .current
         let picker = PHPickerViewController(configuration: configuration)
@@ -76,6 +76,7 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
         guard !results.isEmpty else { importFailed(""); return }
+        guard results.count <= PhotoLimit.count else { importFailed("Choose up to 4 photos at a time."); return }
         importNext(results.map { .asset($0.itemProvider) }, index: 0)
     }
 
@@ -90,13 +91,14 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard !urls.isEmpty else { importFailed(""); return }
+        guard urls.count <= PhotoLimit.count else { importFailed("Choose up to 4 photos at a time."); return }
         importNext(urls.map { .file($0) }, index: 0)
     }
 
     // Handle one provider at a time so full resolution images are never decoded together.
-    private func importNext(_ results: [Input], index: Int) {
+    private func importNext(_ results: [Input], index: Int, limited: Bool = false) {
         guard index < results.count else {
-            web.callAsyncJavaScript("window.finishPhotos()", arguments: [:], in: nil, in: .page)
+            web.callAsyncJavaScript("window.finishPhotos(limited)", arguments: ["limited": limited], in: nil, in: .page)
             return
         }
         web.callAsyncJavaScript("window.photoProgress(i,n)", arguments: ["i":index,"n":results.count], in:nil, in:.page)
@@ -105,16 +107,21 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
             let name = (stem.isEmpty ? "Photo" : stem) + "." + photo.ext
             self.web.callAsyncJavaScript("window.appendPhoto(name,data,mime)",
                 arguments: ["name":name,"data":photo.data.base64EncodedString(),"mime":photo.mime],
-                in:nil, in:.page) { _ in self.importNext(results, index:index+1) }
+                in:nil, in:.page) { _ in self.importNext(results, index:index+1, limited:limited) }
+        }
+        func skipLimited() {
+            DispatchQueue.main.async { self.importNext(results, index:index+1, limited:true) }
         }
         let provider: NSItemProvider
         switch results[index] {
         case .file(let url):
             DispatchQueue.global(qos: .userInitiated).async {
-                let photo = autoreleasepool { importPhoto(url) }
+                let photo: (data:Data,ext:String,mime:String)?
+                do { photo = try autoreleasepool { try importPhoto(url) } }
+                catch { skipLimited(); return }
                 DispatchQueue.main.async {
                     if let photo { append(photo, url.lastPathComponent) }
-                    else { self.importNext(results, index:index+1) }
+                    else { self.importNext(results, index:index+1, limited:limited) }
                 }
             }
             return
@@ -125,7 +132,9 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
         let requested = candidates.first { provider.registeredTypeIdentifiers.contains($0.identifier) } ?? .image
         func attempt(_ type: UTType, fallback: Bool) {
             provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { [weak self] url, _ in
-                let photo = autoreleasepool { url.flatMap { importPhoto($0) } }
+                let photo: (data:Data,ext:String,mime:String)?
+                do { photo = try autoreleasepool { try url.flatMap { try importPhoto($0) } } }
+                catch { skipLimited(); return }
                 let proposed = provider.suggestedName ?? url?.lastPathComponent ?? "Photo"
                 DispatchQueue.main.async {
                     guard let self else { return }
@@ -133,7 +142,7 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
                         if fallback && type != .jpeg && provider.hasItemConformingToTypeIdentifier(UTType.jpeg.identifier) {
                             attempt(.jpeg, fallback: false)
                         } else {
-                            self.importNext(results, index: index+1)
+                            self.importNext(results, index: index+1, limited:limited)
                         }
                         return
                     }

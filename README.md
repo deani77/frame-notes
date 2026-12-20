@@ -12,6 +12,12 @@ Frame photographs with camera and lens details, exposure settings, focal length 
 
 Auto keeps the imported width and height, adds the border outside the photo and overlays place and date inside the lower left. Camera settings stay in the border. Mobile Auto JPEGs can be up to 32 MB. Other presets fit the whole photo and target 1–5 MB per JPEG by adjusting resolution and quality. Photos outside that range may be skipped. The app reports skipped files. Originals stay unchanged.
 
+## Photo import limits
+
+Choose up to **4 photos** at once. Larger selections are refused. Within a selection the editor skips oversized items and keeps the others in order. Each photo may be up to **32,000,000 bytes**, **32,000,000 pixels** and **8,192 pixels on either side**. A 6,240 × 4,160 X-M5 JPEG fits the pixel limits and Auto keeps all its pixels. The four-file limit bounds accepted input to 128 MB. One 32 MP RGBA bitmap alone takes about 128 MB, before borders, copies and export buffers. Available device memory may still limit exports.
+
+The web editor checks JPEG, PNG and GIF dimensions from at most the first MiB. If JPEG dimensions come later, try a fresh JPEG copy. Other formats depend on browser image loading, which can decode internally. Native pickers may download or copy selected files before the app gets access. Android retains its existing conversion limits for non-web formats. A provider with unknown file length may require an additional bounded read. The limits also apply to converted files passed to the editor. Originals stay untouched.
+
 ## Photo details and privacy
 
 The default **Auto** frame follows each photo's orientation. Every photo has a black hairline around it. The lower left shows an editable nearby place and the capture month and year when available. Missing details are omitted. The signature is optional and starts blank.
