@@ -15,7 +15,7 @@ enum PhotoLimit: Error {
 // Pass through web-friendly originals, including JPEG maker notes. Other
 // ImageIO formats use a temporary, metadata-aware JPEG representation.
 func importPhoto(_ url: URL) throws -> (data:Data,ext:String,mime:String)? {
-    guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return nil }
+    guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int else { return nil }
     guard size <= PhotoLimit.bytes else { throw PhotoLimit.fileSize }
     guard let source = CGImageSourceCreateWithURL(url as CFURL,nil),
           let kind = CGImageSourceGetType(source) as String?,
