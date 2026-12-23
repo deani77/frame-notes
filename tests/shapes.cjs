@@ -15,6 +15,7 @@ const options = (id, html=page) =>
   [...html.match(new RegExp('<select id='+id+'(?: [^>]*)?>([\\s\\S]*?)</select>'))[1]
      .matchAll(/<option value=([^ >]+)/g)].map(m=>m[1])
 assert.deepEqual(options('size'),['0','instagram','custom'])
+assert.ok(page.includes('#instagramBox[hidden],#ratioBox[hidden]{display:none!important}'), 'CSS must override the generic div grid rule for inactive ratio selectors')
 assert.deepEqual(options('instagramFit'),['566','607.5','1350','1440'])
 assert.deepEqual(options('ratio'),['1080','720','810','607.5','1350','1440','1920'])
 assert.ok(!mobile.includes('mobileShape'), 'No hidden mobile auto-ratio override')

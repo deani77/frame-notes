@@ -44,6 +44,8 @@ The bundled town index is adapted from [GeoNames cities500](https://download.geo
 
 Run `node tests/location.cjs` with Node 20 or later to check the lookup and JPEG GPS data.
 
+On macOS, run `sh mobile.sh` and then `swift tests/visibility.swift Frame-Notes.html tests/visibility.js` and `swift tests/visibility.swift build/assets/editor.html tests/visibility.js` to check actual WebKit selector visibility in Auto, Instagram and Custom.
+
 ## Mobile apps
 
 The standalone editor shows Photo Frame · Web 1.4 (14). Download the updated Frame-Notes.html and reopen it to refresh an offline copy. Mobile builds keep their own version numbers. The web file keeps its original name for existing bookmarks. Batch exports use Photo Frame.zip.
