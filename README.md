@@ -28,9 +28,7 @@ Location suggestions use the nearest listed place within 25 km. Check the label 
 
 ## Instagram framing
 
-**Instagram** fits portraits to 4:5 and square photos to 1:1. On iOS and Android, landscape photos within 1% of 3:2 also get a square frame. Other landscapes use 1.91:1. The web editor uses 1.91:1 for all Instagram landscapes. Select **Custom** to pick a fixed ratio.
-
-**Carousel** places the complete frame in the middle of a 4:5 JPEG. A centered square or 3:4 crop removes only background. Use this before AirDrop or saving to Photos. For a carousel, export all photos with this same setting. Zooming or moving the crop in Instagram may still cut off details.
+**Auto** keeps the original picture dimensions and adds a border outside; there is no aspect ratio selector. **Instagram** offers Landscape (1.91:1, 16:9) and Portrait (4:5, 3:4). **Custom** offers 1:1, Landscape (3:2, 4:3, 16:9) and Portrait (4:5, 3:4, 9:16). Each selected fixed ratio fits the entire photo with its border; nothing is cropped. The same choices apply on web, iOS and Android. Check the crop in Instagram before posting.
 
 For Instagram on the web, choose **Auto** in Photo Frame and **Original** in the upload dialog.
 
