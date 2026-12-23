@@ -44,6 +44,10 @@ final class Editor: UIViewController, WKScriptMessageHandler, WKNavigationDelega
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+              let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String else { return }
+        webView.callAsyncJavaScript("document.querySelector('footer').textContent = label",
+            arguments: ["label": "Photo Frame · Version \(version) (\(build))"], in: nil, in: .page)
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
