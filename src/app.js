@@ -163,11 +163,10 @@ function draw(img=bitmap,p=current,scale=1,c=window.document.querySelector("canv
 const g=c.getContext("2d")
 if(!img)return
 const shape=frameShape(img)
-const feed=shape==='feed'
-const wide=shape==='566'||(shape==='instagram'&&img.width>img.height)
+const wide=shape==='566'
 const autoHeight=img.width>img.height?810:img.width===img.height?1080:1350
 const w=1080
-let h=feed?1080:wide?810:Number(shape)||autoHeight
+let h=wide?810:Number(shape)||autoHeight
 const dark=$('#tone').value==='#171817',stamp=$('#tone').value==='stamp',classic=stamp||$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
 let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
 if(stamp){top=camera||lens?116:80;bot=spec||sim?116:80}
@@ -182,24 +181,19 @@ if(original){
  h=w*fullH/fullW
  scale=c===out?fullW/w:Math.min(1,1920/h)
 }
-const frameHeight=feed?1350:wide?566:h
+const frameHeight=wide?566:h
 // Integer multiples of 16:9 at preview and export resolutions.
 if(shape==='607.5')scale=Math.round(scale*67.5)/67.5
 c.width=Math.round(w*scale);c.height=Math.round(frameHeight*scale)
 g.scale(scale,scale)
 g.fillStyle=stamp?'#201c19':$('#tone').value
 g.fillRect(0,0,w,frameHeight)
-// Center the whole framed square, including all labels, inside the 4:5 file.
-// A centered 3:4 crop leaves 1012.5 units across, so fit within 1000.
 if(wide){
  // Fit the full 4:3 composition inside 1080 x 566. A centered 16:9,
  // 3:2 or 4:3 crop can remove side padding without clipping labels.
  const fit=frameHeight/h
  g.translate((w-w*fit)/2,0)
  g.scale(fit,fit)
-}else if(feed){
- g.translate(40,175)
- g.scale(1000/1080,1000/1080)
 }
 if(stamp)stampBorder(g,w,h)
 const r=original?w/fullW:Math.min(photoWidth/img.width,(h-top-bot)/img.height)
@@ -275,7 +269,7 @@ line(lens,right,y-27,'28px','right',camera?a*.57:a,true)
 line(spec,w/2,y+b+27,'bold 32px','center',a)
 line(sim,w/2,y+b+(spec?63:27),'29px','center',a,true)
 }
-function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;filmMenu.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap)}
+function lock(on){busy=on;for(let e of document.querySelectorAll('select,input,button'))e.disabled=on;share.disabled=save.disabled=on||!bitmap;filmMenu.disabled=on||!bitmap;inputs.forEach(e=>e.disabled=on||!bitmap);syncSelectors(on)}
 async function loadOverlayFonts(){
  const fonts=await Promise.all([document.fonts.load('26px "Frame Open Sans"'),document.fonts.load('italic 24px "Frame Inter"')])
  if(fonts.some(f=>!f.length||f.some(face=>face.status!=='loaded')))throw Error('Overlay fonts failed to load')
@@ -367,23 +361,29 @@ $('#files').onchange=e=>{load(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files)}
 list.onchange=()=>show()
 inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();if(i===6)current.customFilm=current.data[i];updateMetadataNotice(current);draw()})
-function frameShape(img){
+function frameShape(){
  const mode=$('#size').value
+ if(mode==='instagram')return $('#instagramFit').value
  if(mode==='custom')return $('#ratio').value
- // Match the iPhone Instagram fit for landscape camera photos near 3:2.
- if(mode==='instagram'&&typeof mobileShape==='function')return mobileShape(mode,img)
- return mode
+ return '0'
+}
+function syncSelectors(locked){
+ const mode=$('#size').value
+ $('#instagramBox').hidden=mode!=='instagram'
+ $('#instagramFit').disabled=locked||mode!=='instagram'
+ $('#ratioBox').hidden=mode!=='custom'
+ $('#ratio').disabled=locked||mode!=='custom'
 }
 function updateFitHelp(){
  const mode=$('#size').value
- $('#ratioBox').hidden=mode!=='custom'
+ syncSelectors(busy)
  const help=$('#fitHelp')
- const messages={0:'Keeps imported dimensions and adds the border outside. JPEG size varies.',instagram:'Fits each photo for the Instagram feed.',1080:'Equal sides (1:1).',feed:'One 4:5 frame for every slide.',1920:'Vertical frame (9:16).'}
+ const messages={0:'Keeps imported dimensions and adds the border outside. JPEG size varies.',instagram:'Fits the whole photo inside your selected Instagram ratio. Check the crop before posting.',custom:'Fits the whole photo inside your selected ratio.'}
  help.textContent=messages[mode]||''
  help.hidden=!help.textContent
 }
 updateFitHelp()
-$('#signature').oninput=$('#size').onchange=$('#ratio').onchange=$('#tone').onchange=()=>{updateFitHelp();draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview'}
+$('#signature').oninput=$('#size').onchange=$('#instagramFit').onchange=$('#ratio').onchange=$('#tone').onchange=()=>{updateFitHelp();draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview'}
 $('#placeName').oninput=()=>{if(current){current.place=$('#placeName').value.trim();draw()}}
 $('#gpsMode').onchange=()=>{gpsInfo();draw()}
 const out=document.createElement('canvas')
@@ -402,7 +402,7 @@ if(shape==='0'){
  if(blob.size>32000000 && (window.FrameNotes||window.webkit?.messageHandlers?.photos))throw Error(failure)
  return {blob,w:out.width,h:out.height}
 }
-const landscape=shape==='566'||(shape==='instagram'&&img.width>img.height)
+const landscape=shape==='566'
 const scales=landscape?[3,3.5,4,4.5]:shape==='1920'?[2,2.5,2.75]:[2,2.5,3]
 for(let scale of scales){
 draw(img,p,scale,out)

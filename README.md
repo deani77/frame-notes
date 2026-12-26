@@ -28,9 +28,7 @@ Location suggestions use the nearest listed place within 25 km. Check the label 
 
 ## Instagram framing
 
-**Instagram** fits portraits to 4:5 and square photos to 1:1. On iOS and Android, landscape photos within 1% of 3:2 also get a square frame. Other landscapes use 1.91:1. The web editor uses 1.91:1 for all Instagram landscapes. Select **Custom** to pick a fixed ratio.
-
-**Carousel** places the complete frame in the middle of a 4:5 JPEG. A centered square or 3:4 crop removes only background. Use this before AirDrop or saving to Photos. For a carousel, export all photos with this same setting. Zooming or moving the crop in Instagram may still cut off details.
+**Auto** keeps the original picture dimensions and adds a border outside; there is no aspect ratio selector. **Instagram** offers Landscape (1.91:1, 16:9) and Portrait (4:5, 3:4). **Custom** offers 1:1, Landscape (3:2, 4:3, 16:9) and Portrait (4:5, 3:4, 9:16). Each selected fixed ratio fits the entire photo with its border; nothing is cropped. The same choices apply on web, iOS and Android. Check the crop in Instagram before posting.
 
 For Instagram on the web, choose **Auto** in Photo Frame and **Original** in the upload dialog.
 
@@ -45,6 +43,8 @@ The build bundles exifr 7.1.3 for metadata and fflate 0.8.2 for ZIP exports. The
 The bundled town index is adapted from [GeoNames cities500](https://download.geonames.org/export/dump/cities500.zip), © [GeoNames](https://www.geonames.org/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It contains names, country codes and rounded coordinates grouped by latitude and compressed for offline use. To refresh it, put cities500.zip in the project root and run `python3 tools/places.py` followed by `sh build.sh`. The archive is excluded from Git.
 
 Run `node tests/location.cjs` with Node 20 or later to check the lookup and JPEG GPS data.
+
+On macOS, run `sh mobile.sh` and then `swift tests/visibility.swift Frame-Notes.html tests/visibility.js` and `swift tests/visibility.swift build/assets/editor.html tests/visibility.js` to check actual WebKit selector visibility in Auto, Instagram and Custom.
 
 ## Mobile apps
 

@@ -1,28 +1,42 @@
 const assert = require('node:assert/strict')
-const source = require('node:fs').readFileSync('src/mobile.html','utf8')
-const resolve = require('node:vm').runInNewContext(
-  source.slice(source.indexOf('function mobileShape('),source.indexOf('(()=>'))+';mobileShape')
-for(const [width,height,expected] of [[6000,4000,'1080'],[6240,4168,'1080'],[4000,3000,'566'],[1920,1080,'566'],[4000,6000,'instagram'],[3000,3000,'instagram']]){
-  assert.equal(resolve('instagram',{width,height}),expected)
+const fs = require('node:fs')
+const vm = require('node:vm')
+const app = fs.readFileSync('src/app.js','utf8')
+const page = fs.readFileSync('src/page.html','utf8')
+const mobile = fs.readFileSync('src/mobile.html','utf8')
+const selection = {
+  '#size':{value:'0'}, '#instagramFit':{value:'566'}, '#ratio':{value:'1080'},
+  '#instagramBox':{}, '#ratioBox':{}
 }
-for(const manual of ['0','566','720','feed','810','1080']){
-  assert.equal(resolve(manual,{width:6000,height:4000}),manual)
-}
-
-// Exercise the actual editor routing as well as the mobile ratio helper.
-const app = require('node:fs').readFileSync('src/app.js','utf8')
-const selection = {'#size':{value:'instagram'},'#ratio':{value:'720'}}
-const context = {$:id=>selection[id]}
-const shape = require('node:vm').runInNewContext(
-  app.slice(app.indexOf('function frameShape('),app.indexOf('function updateFitHelp('))+';frameShape',context)
-const landscape = {width:6000,height:4000}
-assert.equal(shape(landscape),'instagram')
-context.mobileShape=resolve
-assert.equal(shape(landscape),'1080')
-selection['#size'].value='custom'
-for(const ratio of ['566','607.5','720','810','1350','1440']){
-  selection['#ratio'].value=ratio
-  assert.equal(shape(landscape),ratio)
+const {shape,sync} = vm.runInNewContext(
+  app.slice(app.indexOf('function frameShape('),app.indexOf('function updateFitHelp('))+
+  ';({shape:frameShape,sync:syncSelectors})',{$:id=>selection[id]})
+const options = (id, html=page) =>
+  [...html.match(new RegExp('<select id='+id+'(?: [^>]*)?>([\\s\\S]*?)</select>'))[1]
+     .matchAll(/<option value=([^ >]+)/g)].map(m=>m[1])
+assert.deepEqual(options('size'),['0','instagram','custom'])
+assert.ok(page.includes('#instagramBox[hidden],#ratioBox[hidden]{display:none!important}'), 'CSS must override the generic div grid rule for inactive ratio selectors')
+assert.deepEqual(options('instagramFit'),['566','607.5','1350','1440'])
+assert.deepEqual(options('ratio'),['1080','720','810','607.5','1350','1440','1920'])
+assert.ok(!mobile.includes('mobileShape'), 'No hidden mobile auto-ratio override')
+assert.equal(shape(),'0')
+for(const mode of ['0','instagram','custom']) {
+  selection['#size'].value=mode
+  for(const locked of [false,true]) {
+    sync(locked)
+    assert.equal(selection['#instagramBox'].hidden,mode!=='instagram')
+    assert.equal(selection['#ratioBox'].hidden,mode!=='custom')
+    assert.equal(selection['#instagramFit'].disabled,locked||mode!=='instagram')
+    assert.equal(selection['#ratio'].disabled,locked||mode!=='custom')
+  }
+  if(mode!=='0') {
+    const id=mode==='instagram'?'instagramFit':'ratio'
+    for(const ratio of options(id)) {
+      selection['#'+id].value=ratio
+      assert.equal(shape({width:6000,height:4000}),ratio)
+      assert.equal(shape({width:4000,height:6000}),ratio)
+    }
+  } else assert.equal(shape(),'0')
 }
 
 // Auto adds a border around the whole imported image. Compare label anchors
@@ -77,3 +91,27 @@ for(const img of [{width:1200,height:1600},{width:1800,height:1200}]){
   const preview=render(img,false)
   render(img,true).forEach((n,i)=>assert.ok(Math.abs(n-preview[i])<1e-6))
 }
+
+
+// All approved explicit ratios use the same renderer on web and mobile.
+for (const id of ['size','instagramFit','ratio']) assert.deepEqual(options(id,web),options(id))
+function fixed(img,ratio) {
+  let a=1,tx=0,ty=0,photo
+  const g={
+    scale(s){a*=s},translate(x,y){tx+=x*a;ty+=y*a},getTransform(){return {a}},
+    save(){},restore(){},setTransform(){},fillRect(){},beginPath(){},rect(){},clip(){},strokeText(){},
+    measureText(){return {width:0}},fillText(){},
+    drawImage(image,x,y,w,h){photo=[tx+x*a,ty+y*a,w*a,h*a]}
+  }
+  const canvas={getContext:()=>g}
+  const draw=vm.runInNewContext(drawSource+';draw',{
+    out:canvas,frameShape:()=>ratio,$:id=>controls[id],locationPolicy:()=>({showPlace:true})
+  })
+  draw(img,{data:['Camera','Lens','ISO 200','','','',''],place:'Lake',monthYear:'March 2025'},2,canvas)
+  assert.ok(Math.abs(canvas.width/canvas.height-1080/Number(ratio))<.002,ratio)
+  assert.ok(Math.abs(photo[2]/photo[3]-img.width/img.height)<1e-8,ratio+' full image aspect')
+  assert.ok(photo[0]>=0&&photo[1]>=0&&photo[0]+photo[2]<=canvas.width+.01&&photo[1]+photo[3]<=canvas.height+.01,ratio+' fits canvas')
+}
+for(const ratio of new Set([...options('instagramFit'),...options('ratio')]))
+  for(const img of [{width:6240,height:4160},{width:4160,height:6240},{width:3000,height:3000}]) fixed(img,ratio)
+console.log('PASS: approved shape menu, selector visibility/locking and all fixed ratios with complete photo fit.')
