@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify offline location data and JPEG metadata
         run: |
           node tests/location.cjs
@@ -30,7 +30,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: command -v xcodegen || brew install xcodegen
       - run: swiftc ios/PhotoImport.swift tests/import.swift -o "$RUNNER_TEMP/check-import" && "$RUNNER_TEMP/check-import"
       - run: sh ios/build.sh
