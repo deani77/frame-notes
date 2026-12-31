@@ -28,9 +28,9 @@ Location suggestions use the nearest listed place within 25 km. Check the label 
 
 ## Instagram framing
 
-**Auto** keeps the original picture dimensions and adds a border outside; there is no aspect ratio selector. **Instagram** offers Landscape (1.91:1, 16:9) and Portrait (4:5, 3:4). **Custom** offers 1:1, Landscape (3:2, 4:3, 16:9) and Portrait (4:5, 3:4, 9:16). Each selected fixed ratio fits the entire photo with its border; nothing is cropped. The same choices apply on web, iOS and Android. Check the crop in Instagram before posting.
+**Auto** keeps the original picture dimensions and adds a border outside; there is no aspect ratio selector. **Instagram** always centres the entire photo in a square 1:1 frame, whether the imported photo is portrait, landscape or square. Camera details stay close to the photo, not the outer frame edges. No aspect ratio selector is shown. **Custom** offers 1:1, Landscape (3:2, 4:3, 16:9) and Portrait (4:5, 3:4, 9:16). Each selected fixed ratio fits the entire photo with its border; nothing is cropped. The same choices apply on web, iOS and Android. Check the crop in Instagram before posting.
 
-For Instagram on the web, choose **Auto** in Photo Frame and **Original** in the upload dialog.
+For a square Instagram post, choose **Instagram** in Photo Frame and keep the square image when uploading.
 
 ## Development
 
@@ -51,6 +51,8 @@ On macOS, run `sh mobile.sh` and then `swift tests/visibility.swift Frame-Notes.
 The standalone editor shows Photo Frame · Web 1.4 (14). Download the updated Frame-Notes.html and reopen it to refresh an offline copy. Mobile builds keep their own version numbers. The web file keeps its original name for existing bookmarks. Batch exports use Photo Frame.zip.
 
 Pinch and drag directly on the photo, then use **Fit photo** to reset. Tap the fitted photo or select **Zoom preview** for full screen. Zoom affects the preview only.
+
+In Instagram mode in the installed mobile editor, camera settings and film simulation share the left side of the footer below the photo; date and place share the right, separated by a vertical bar when both are available. For Instagram portraits, both metadata rows use the square frame’s side margins for more room while the photo stays centred. The signature stays inside the bottom-right of the photo. The standalone web editor retains its original metadata layout.
 
 Classic Film remains the default. Vintage Stamp adds scalloped cream paper. The film menu can read the original label, select an X-M5 simulation, hide it or enter a custom name. This only changes the label.
 

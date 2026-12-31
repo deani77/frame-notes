@@ -3,11 +3,14 @@ html,body{touch-action:pan-x pan-y}
 header{padding:14px 5%;gap:8px}header b{font-size:23px}
 main{padding:12px 4% 28px}input,select,button{font-size:16px}
 section{padding:16px}canvas{max-height:43vh}#drop{height:32vh}
+/* Keep the photo preview and square outer frame free of rounded clipping. */
+#inlineStage,#previewStage,#inlineStage canvas,#previewStage canvas{border-radius:0}
 #drop h1{font-size:24px}
 #hint{font-size:14px;line-height:1.4}
 </style>
 <script>
 (()=>{
+mobileFrameLayout=true
 const ios=window.webkit?.messageHandlers?.photos
 const gallery=ios?'Photos':'Gallery'
 share.textContent='Share photo'

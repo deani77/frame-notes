@@ -1,5 +1,7 @@
 const $=s=>document.querySelector(s), c=$('canvas'),g=c.getContext('2d'), info=$('#status'),list=$('#list'),save=$('#save'),all=$('#all')
 let photos=[],current,bitmap,busy=false
+// The packaged native editor opts into a separate footer layout.
+let mobileFrameLayout=false
 $('#fields').innerHTML=['Camera','Lens','ISO','Aperture','Shutter speed','Focal length','Film simulation'].map((s,i)=>(i===2?'<div>':i===6?'</div>':'')+'<label>'+s+'<input disabled></label>').join('')
 const inputs=[...document.querySelectorAll('#fields input')]
 // X-M5 still-photo modes, including the six monochrome filter variants.
@@ -163,13 +165,19 @@ function draw(img=bitmap,p=current,scale=1,c=window.document.querySelector("canv
 const g=c.getContext("2d")
 if(!img)return
 const shape=frameShape(img)
+const instagram=shape==='1080'&&$('#size').value==='instagram'
+const phoneLayout=mobileFrameLayout&&instagram
 const wide=shape==='566'
 const autoHeight=img.width>img.height?810:img.width===img.height?1080:1350
 const w=1080
 let h=wide?810:Number(shape)||autoHeight
 const dark=$('#tone').value==='#171817',stamp=$('#tone').value==='stamp',classic=stamp||$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
 let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
-if(stamp){top=camera||lens?116:80;bot=spec||sim?116:80}
+const locationLabel=locationPolicy($('#gpsMode').value).showPlace&&p.place
+const mobileSpecs=[spec,sim].filter(Boolean).join('   ·   ')
+const mobilePlace=[p.monthYear,locationLabel].filter(Boolean).join(' | ')
+if(phoneLayout)bot=mobileSpecs||mobilePlace?classic?52:64:classic?20:36
+if(stamp){top=camera||lens?116:80;bot=phoneLayout?(mobileSpecs||mobilePlace?116:80):spec||sim?116:80}
 const original=shape==='0'
 const photoWidth=stamp?908:classic?1040:1008
 const unit=img.width/photoWidth
@@ -196,8 +204,10 @@ if(wide){
  g.scale(fit,fit)
 }
 if(stamp)stampBorder(g,w,h)
-const r=original?w/fullW:Math.min(photoWidth/img.width,(h-top-bot)/img.height)
-const a=img.width*r,b=img.height*r,y=original?above*r:top+(h-top-bot-b)/2
+// Instagram centres the photo itself, reserving equal room for metadata.
+const verticalRoom=instagram?h-2*Math.max(top,bot):h-top-bot
+const r=original?w/fullW:Math.min(photoWidth/img.width,verticalRoom/img.height)
+const a=img.width*r,b=img.height*r,y=original?above*r:instagram?(h-b)/2:top+(h-top-bot-b)/2
 // Three black pixels at 1080px output width, independent of frame shape.
 const edge=3*scale/g.getTransform().a
 g.fillStyle='#000'
@@ -211,7 +221,6 @@ if(original&&c===out){
  g.imageSmoothingQuality='high'
  g.drawImage(img,(w-a)/2,y,a,b)
 }
-const locationLabel=locationPolicy($('#gpsMode').value).showPlace&&p.place
 // Stroke first so the cream lettering keeps its full weight.
 function photoLabel(lines,right,limit){
  g.save()
@@ -231,24 +240,43 @@ function photoLabel(lines,right,limit){
  g.restore()
 }
 const details=[]
-if(locationLabel)details.push([locationLabel,'normal 26px "Frame Open Sans", Arial, sans-serif'])
-if(p.monthYear)details.push([p.monthYear,'normal 24px "Frame Open Sans", Arial, sans-serif'])
+if(!phoneLayout){
+ if(locationLabel)details.push([locationLabel,'normal 26px "Frame Open Sans", Arial, sans-serif'])
+ if(p.monthYear)details.push([p.monthYear,'normal 24px "Frame Open Sans", Arial, sans-serif'])
+}
 if(details.length)photoLabel(details,false,signature?(a-76)*.52:a-42)
 if(signature){
  const font='italic 24px "Frame Inter", Arial, sans-serif'
  photoLabel([[signature,font]],true,details.length?(a-76)*.48:Math.min(a-42,a*.65))
 }
-// Anchor metadata to the fitted photo, including when the frame is wider.
-const left=(w-a)/2,right=left+a
+// Mobile Instagram portraits can use the otherwise empty side margins for text.
+// The photo and its signature retain their original centred positions.
+const portraitFooter=phoneLayout&&img.height>img.width
+const left=portraitFooter?(w-photoWidth)/2:(w-a)/2,right=w-left,textSpan=right-left
+// Mobile only: one footer row, two disjoint text areas tied to the photo.
+function mobileFooter(ink,base){
+ g.fillStyle=ink;g.textBaseline='middle';g.letterSpacing='0px'
+ const span=right-left,gap=mobileSpecs&&mobilePlace?Math.min(20,span*.04):0
+ const available=Math.max(1,span-gap)
+ const leftFont='500 19px "Frame Open Sans", Arial, sans-serif'
+ const rightFont='normal 19px "Frame Open Sans", Arial, sans-serif'
+ g.font=leftFont;const leftMeasured=mobileSpecs?g.measureText(mobileSpecs).width:0
+ g.font=rightFont;const rightMeasured=mobilePlace?g.measureText(mobilePlace).width:0
+ const leftRoom=mobileSpecs&&mobilePlace?available*Math.max(.45,Math.min(.66,leftMeasured/Math.max(1,leftMeasured+rightMeasured))):mobileSpecs?available:0
+ const rightRoom=available-leftRoom
+ if(mobileSpecs){g.font=leftFont;g.textAlign='left';g.fillText(mobileSpecs,left,base,Math.max(1,leftRoom))}
+ if(mobilePlace){g.font=rightFont;g.textAlign='right';g.fillText(mobilePlace,right,base,Math.max(1,rightRoom))}
+}
 if(classic){
 function label(s,x,y,font,align,color,tracking=0){
-g.fillStyle=color;g.textBaseline='middle';g.textAlign=align;g.font=font;g.letterSpacing=tracking+'px';g.fillText(s,x,y,camera && lens ? a*(align==="right" ? .55 : .41) : a)}
+g.fillStyle=color;g.textBaseline='middle';g.textAlign=align;g.font=font;g.letterSpacing=tracking+'px';g.fillText(s,x,y,camera && lens ? textSpan*(align==="right" ? .55 : .41) : textSpan)}
 let ink='#282925',olive=({'Classic Neg.':'#9b603e','Velvia':'#a63c53','ASTIA':'#a87579','PROVIA':'#385c87','ACROS':'#333333'})[sim]||'#51665e'
 if(stamp)olive=ink
 label(camera,left,y-19,'bold 21px Helvetica Neue','left',ink,1.4)
 label(lens.replace(/^([A-Z]+)(\d)/,'$1 $2').replace(/(\d)-(\d)/g,'$1–$2').replace(/mmF/,'mm  F').replace(' OIS','  OIS'),right,y-19,'19px Helvetica Neue','right',ink,.4)
 
 let base=y+b+19, span=right-left
+if(phoneLayout){mobileFooter(ink,base);return}
 g.textAlign='left';g.textBaseline='middle'
 g.font='bold 16px Helvetica Neue';g.letterSpacing='1.5px'
 let filmName=sim.toUpperCase(), filmWidth=Math.min(g.measureText(filmName).width,span*.4)
@@ -264,8 +292,9 @@ g.fillText(spec.replace(' s ','s '),left,base,Math.max(1,span-(sim?filmWidth+40:
 return
 }
 function line(str,x,y,font,align,max,soft=false){g.fillStyle=soft?(dark?'#ccc':'#565650'):(dark?'white':'#171717');g.textBaseline='middle';g.textAlign=align;g.font=font+' Arial';g.fillText(str,x,y,max)}
-line(camera,left,y-27,'bold 33px','left',lens?a*.4:a)
-line(lens,right,y-27,'28px','right',camera?a*.57:a,true)
+line(camera,left,y-27,'bold 33px','left',lens?textSpan*.4:textSpan)
+line(lens,right,y-27,'28px','right',camera?textSpan*.57:textSpan,true)
+if(phoneLayout){mobileFooter(dark?'white':'#171717',y+b+27);return}
 line(spec,w/2,y+b+27,'bold 32px','center',a)
 line(sim,w/2,y+b+(spec?63:27),'29px','center',a,true)
 }
@@ -363,14 +392,12 @@ list.onchange=()=>show()
 inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();if(i===6)current.customFilm=current.data[i];updateMetadataNotice(current);draw()})
 function frameShape(){
  const mode=$('#size').value
- if(mode==='instagram')return $('#instagramFit').value
+ if(mode==='instagram')return '1080'
  if(mode==='custom')return $('#ratio').value
  return '0'
 }
 function syncSelectors(locked){
  const mode=$('#size').value
- $('#instagramBox').hidden=mode!=='instagram'
- $('#instagramFit').disabled=locked||mode!=='instagram'
  $('#ratioBox').hidden=mode!=='custom'
  $('#ratio').disabled=locked||mode!=='custom'
 }
@@ -378,12 +405,12 @@ function updateFitHelp(){
  const mode=$('#size').value
  syncSelectors(busy)
  const help=$('#fitHelp')
- const messages={0:'Keeps imported dimensions and adds the border outside. JPEG size varies.',instagram:'Fits the whole photo inside your selected Instagram ratio. Check the crop before posting.',custom:'Fits the whole photo inside your selected ratio.'}
+ const messages={0:'Keeps imported dimensions and adds the border outside. JPEG size varies.',instagram:'Centres the whole photo in a square 1:1 frame, without cropping.',custom:'Fits the whole photo inside your selected ratio.'}
  help.textContent=messages[mode]||''
  help.hidden=!help.textContent
 }
 updateFitHelp()
-$('#signature').oninput=$('#size').onchange=$('#instagramFit').onchange=$('#ratio').onchange=$('#tone').onchange=()=>{updateFitHelp();draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview'}
+$('#signature').oninput=$('#size').onchange=$('#ratio').onchange=$('#tone').onchange=()=>{updateFitHelp();draw();if(bitmap)info.textContent=current.file.name+' · '+c.width+' × '+c.height+' preview'}
 $('#placeName').oninput=()=>{if(current){current.place=$('#placeName').value.trim();draw()}}
 $('#gpsMode').onchange=()=>{gpsInfo();draw()}
 const out=document.createElement('canvas')
