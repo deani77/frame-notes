@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s), c=$('canvas'),g=c.getContext('2d'), info=$('#status'),list=$('#list'),save=$('#save'),all=$('#all')
 let photos=[],current,bitmap,busy=false
-// The packaged native editor opts into a separate footer layout.
+// The packaged native editor also uses the split footer in Instagram mode.
 let mobileFrameLayout=false
 $('#fields').innerHTML=['Camera','Lens','ISO','Aperture','Shutter speed','Focal length','Film simulation'].map((s,i)=>(i===2?'<div>':i===6?'</div>':'')+'<label>'+s+'<input disabled></label>').join('')
 const inputs=[...document.querySelectorAll('#fields input')]
@@ -165,8 +165,8 @@ function draw(img=bitmap,p=current,scale=1,c=window.document.querySelector("canv
 const g=c.getContext("2d")
 if(!img)return
 const shape=frameShape(img)
-const instagram=shape==='1080'&&$('#size').value==='instagram'
-const phoneLayout=mobileFrameLayout&&instagram
+const instagram=$('#size').value==='instagram'
+const splitFooter=!instagram||mobileFrameLayout
 const wide=shape==='566'
 const autoHeight=img.width>img.height?810:img.width===img.height?1080:1350
 const w=1080
@@ -174,10 +174,10 @@ let h=wide?810:Number(shape)||autoHeight
 const dark=$('#tone').value==='#171817',stamp=$('#tone').value==='stamp',classic=stamp||$('#tone').selectedIndex===0,signature=$('#signature').value.trim()
 let [camera,lens,...rest]=p.data,sim=rest.pop(),spec=rest.filter(Boolean).join('   ·   '),top=classic?(camera||lens?50:20):camera||lens?90:36,bot=classic?(spec||sim?52:20):spec&&sim?138:spec||sim?92:36
 const locationLabel=locationPolicy($('#gpsMode').value).showPlace&&p.place
-const mobileSpecs=[spec,sim].filter(Boolean).join('   ·   ')
-const mobilePlace=[p.monthYear,locationLabel].filter(Boolean).join(' | ')
-if(phoneLayout)bot=mobileSpecs||mobilePlace?classic?52:64:classic?20:36
-if(stamp){top=camera||lens?116:80;bot=phoneLayout?(mobileSpecs||mobilePlace?116:80):spec||sim?116:80}
+const footerSpecs=[spec,sim].filter(Boolean).join('   ·   ')
+const footerPlace=[p.monthYear,locationLabel].filter(Boolean).join(' | ')
+if(splitFooter)bot=footerSpecs||footerPlace?classic?52:64:classic?20:36
+if(stamp){top=camera||lens?116:80;bot=splitFooter?(footerSpecs||footerPlace?116:80):spec||sim?116:80}
 const original=shape==='0'
 const photoWidth=stamp?908:classic?1040:1008
 const unit=img.width/photoWidth
@@ -240,7 +240,7 @@ function photoLabel(lines,right,limit){
  g.restore()
 }
 const details=[]
-if(!phoneLayout){
+if(!splitFooter){
  if(locationLabel)details.push([locationLabel,'normal 26px "Frame Open Sans", Arial, sans-serif'])
  if(p.monthYear)details.push([p.monthYear,'normal 24px "Frame Open Sans", Arial, sans-serif'])
 }
@@ -249,23 +249,23 @@ if(signature){
  const font='italic 24px "Frame Inter", Arial, sans-serif'
  photoLabel([[signature,font]],true,details.length?(a-76)*.48:Math.min(a-42,a*.65))
 }
-// Mobile Instagram portraits can use the otherwise empty side margins for text.
-// The photo and its signature retain their original centred positions.
-const portraitFooter=phoneLayout&&img.height>img.width
+// Fixed-ratio portraits can use the otherwise empty side margins for text.
+// Auto already uses the whole source width; the signature remains on the photo.
+const portraitFooter=splitFooter&&!original&&img.height>img.width
 const left=portraitFooter?(w-photoWidth)/2:(w-a)/2,right=w-left,textSpan=right-left
-// Mobile only: one footer row, two disjoint text areas tied to the photo.
-function mobileFooter(ink,base){
+// One footer row, two disjoint text areas tied to the photo or portrait margins.
+function drawSplitFooter(ink,base){
  g.fillStyle=ink;g.textBaseline='middle';g.letterSpacing='0px'
- const span=right-left,gap=mobileSpecs&&mobilePlace?Math.min(20,span*.04):0
+ const span=right-left,gap=footerSpecs&&footerPlace?Math.min(20,span*.04):0
  const available=Math.max(1,span-gap)
  const leftFont='500 19px "Frame Open Sans", Arial, sans-serif'
  const rightFont='normal 19px "Frame Open Sans", Arial, sans-serif'
- g.font=leftFont;const leftMeasured=mobileSpecs?g.measureText(mobileSpecs).width:0
- g.font=rightFont;const rightMeasured=mobilePlace?g.measureText(mobilePlace).width:0
- const leftRoom=mobileSpecs&&mobilePlace?available*Math.max(.45,Math.min(.66,leftMeasured/Math.max(1,leftMeasured+rightMeasured))):mobileSpecs?available:0
+ g.font=leftFont;const leftMeasured=footerSpecs?g.measureText(footerSpecs).width:0
+ g.font=rightFont;const rightMeasured=footerPlace?g.measureText(footerPlace).width:0
+ const leftRoom=footerSpecs&&footerPlace?available*Math.max(.45,Math.min(.66,leftMeasured/Math.max(1,leftMeasured+rightMeasured))):footerSpecs?available:0
  const rightRoom=available-leftRoom
- if(mobileSpecs){g.font=leftFont;g.textAlign='left';g.fillText(mobileSpecs,left,base,Math.max(1,leftRoom))}
- if(mobilePlace){g.font=rightFont;g.textAlign='right';g.fillText(mobilePlace,right,base,Math.max(1,rightRoom))}
+ if(footerSpecs){g.font=leftFont;g.textAlign='left';g.fillText(footerSpecs,left,base,Math.max(1,leftRoom))}
+ if(footerPlace){g.font=rightFont;g.textAlign='right';g.fillText(footerPlace,right,base,Math.max(1,rightRoom))}
 }
 if(classic){
 function label(s,x,y,font,align,color,tracking=0){
@@ -276,7 +276,7 @@ label(camera,left,y-19,'bold 21px Helvetica Neue','left',ink,1.4)
 label(lens.replace(/^([A-Z]+)(\d)/,'$1 $2').replace(/(\d)-(\d)/g,'$1–$2').replace(/mmF/,'mm  F').replace(' OIS','  OIS'),right,y-19,'19px Helvetica Neue','right',ink,.4)
 
 let base=y+b+19, span=right-left
-if(phoneLayout){mobileFooter(ink,base);return}
+if(splitFooter){drawSplitFooter(ink,base);return}
 g.textAlign='left';g.textBaseline='middle'
 g.font='bold 16px Helvetica Neue';g.letterSpacing='1.5px'
 let filmName=sim.toUpperCase(), filmWidth=Math.min(g.measureText(filmName).width,span*.4)
@@ -294,7 +294,7 @@ return
 function line(str,x,y,font,align,max,soft=false){g.fillStyle=soft?(dark?'#ccc':'#565650'):(dark?'white':'#171717');g.textBaseline='middle';g.textAlign=align;g.font=font+' Arial';g.fillText(str,x,y,max)}
 line(camera,left,y-27,'bold 33px','left',lens?textSpan*.4:textSpan)
 line(lens,right,y-27,'28px','right',camera?textSpan*.57:textSpan,true)
-if(phoneLayout){mobileFooter(dark?'white':'#171717',y+b+27);return}
+if(splitFooter){drawSplitFooter(dark?'white':'#171717',y+b+27);return}
 line(spec,w/2,y+b+27,'bold 32px','center',a)
 line(sim,w/2,y+b+(spec?63:27),'29px','center',a,true)
 }
@@ -392,7 +392,7 @@ list.onchange=()=>show()
 inputs.forEach((e,i)=>e.oninput=()=>{current.data[i]=e.value.trim();if(i===6)current.customFilm=current.data[i];updateMetadataNotice(current);draw()})
 function frameShape(){
  const mode=$('#size').value
- if(mode==='instagram')return '1080'
+ if(mode==='instagram')return '1350'
  if(mode==='custom')return $('#ratio').value
  return '0'
 }
@@ -405,7 +405,7 @@ function updateFitHelp(){
  const mode=$('#size').value
  syncSelectors(busy)
  const help=$('#fitHelp')
- const messages={0:'Keeps imported dimensions and adds the border outside. JPEG size varies.',instagram:'Centres the whole photo in a square 1:1 frame, without cropping.',custom:'Fits the whole photo inside your selected ratio.'}
+ const messages={0:'Keeps imported dimensions and adds the border outside. JPEG size varies.',instagram:'Centres the whole photo in a portrait 4:5 frame, without cropping.',custom:'Fits the whole photo inside your selected ratio.'}
  help.textContent=messages[mode]||''
  help.hidden=!help.textContent
 }
