@@ -11,8 +11,22 @@ const app = read('src/app.js')
 const gps = app.slice(app.indexOf('function sourceLocation'), app.indexOf('function gpsInfo'))
 vm.runInContext([read('vendor/cities.js'), read('src/towns.js'), gps].join('\n'), context)
 const {nearbyName, sourceLocation, addGPS, locationPolicy, exportLocation} = context
-assert.equal(nearbyName({lat:3.1412, lon:101.68653}), 'Kuala Lumpur, Malaysia')
+assert.equal(nearbyName({lat:3.1412, lon:101.68653}), 'Kuala Lumpur')
+assert.equal(nearbyName({lat:2.81667, lon:103.48333}), 'Kuala Rompin, Pahang')
+assert.equal(nearbyName({lat:2.43120, lon:103.84050}), 'Mersing, Johor')
+assert.equal(nearbyName({lat:3.06270, lon:103.08920}), 'Muadzam Shah, Pahang')
+assert.equal(nearbyName({lat:2.70830, lon:102.50470}), 'Rompin, Negeri Sembilan')
+assert.equal(nearbyName({lat:40.71427, lon:-74.00597}), 'New York City, New York')
 assert.equal(nearbyName({lat:0, lon:0}), '')
+// A missing or ambiguous region is a town-only label, not a country fallback.
+const zlib = require('node:zlib')
+const blank = vm.createContext({fflate: require('../vendor/fflate.js'),atob,Uint8Array})
+const rows = [[100000,100000,'Town only','MY',''], [120000,120000,'StateTown','MY','StateTown']]
+const wrapped = zlib.gzipSync(JSON.stringify(rows)).toString('base64')
+vm.runInContext('const townBands='+JSON.stringify({'1':wrapped})+';\n'+read('src/towns.js'),blank)
+assert.equal(blank.nearbyName({lat:1,lon:1}), 'Town only')
+assert.equal(blank.nearbyName({lat:1.2,lon:1.2}), 'StateTown')
+
 assert.equal(sourceLocation({latitude:10}), null)
 assert.equal(sourceLocation({latitude:91,longitude:0}), null)
 const markup = read('src/page.html')

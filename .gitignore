@@ -8,3 +8,5 @@ build/
 *.jks
 *.keystore
 *.xcodeproj/
+
+/admin1CodesASCII.txt
